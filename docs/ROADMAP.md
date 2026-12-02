@@ -9,7 +9,7 @@ The approach replaces the original piece by piece. First the original script mov
 Modules are then extracted from it one at a time, and the parity test stays green after every step
 until `legacy.js` is gone.
 
-- [ ] **1.0 Scaffold.** Add `package.json`, Vite, Vitest, Playwright and `three@0.128.0`, plus the npm scripts
+- [x] **1.0 Scaffold.** Add `package.json`, Vite, Vitest, Playwright and `three@0.128.0`, plus the npm scripts
       listed in CLAUDE.md. `npm run dev` should serve the original game unchanged.
 - [ ] **1.1 Golden fixtures from the original.** A Playwright script loads `original/boxed-in.html` with
       `Date.now` stubbed to a fixed seed, sets `hasUserInteracted = true` and a near-zero `gameSpeed`, and
@@ -89,3 +89,8 @@ Candidate work:
   smallest jump from the prototype. TypeScript and the three upgrade will be reconsidered in Phase 2.
 - 2026-12-02: The refactor replaces the original piece by piece through `src/legacy.js`, with parity fixtures captured from the original
   before any code moves.
+- 2026-12-02 (1.0): Until step 1.2, `npm run dev` and `npm run build` use `original/boxed-in.html` as their entry.
+  The build minifies the original's inline CSS and leaves its script untouched; a check against `vite preview` found no errors.
+- 2026-12-02 (1.0): Playwright tests block `cdn.counter.dev` (`tests/e2e/helpers.js`) so test runs don't count as visits.
+  Until 1.2 the e2e tests need network access, because the original loads three.js and its fonts from CDNs.
+- 2026-12-02 (1.0): Vitest uses `passWithNoTests` so `npm test` succeeds before unit tests exist. Remove it once 1.3 adds them.
