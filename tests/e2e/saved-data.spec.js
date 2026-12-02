@@ -1,0 +1,97 @@
+import { test, expect } from '@playwright/test';
+import { loadFixtures } from '../fixtures/fixtures.js';
+import { installOriginalHook, loadGame, playMove, prepareGame, useOfflineAssets } from './driver.js';
+
+/**
+ * Data saved by the prototype must keep working. Play the original until it has saved
+ * real settings, colors and progress, then load that saved data into both the original
+ * and the refactored game and require that everything the player sees from it is the same.
+ */
+const ORIGINAL = '/original/boxed-in.html';
+const GAME = '/index.html';
+const SEED = 1000;
+const CASE = loadFixtures().find((f) => f.seed === SEED).cases.find((c) => c.id === 's1000-c6-m3-moore');
+
+const click = (page, sel) => page.locator(sel).dispatchEvent('click');
+
+/** Play the original and change settings, colors, effects and sounds; return its localStorage. */
+async function saveFromOriginal(page) {
+  await useOfflineAssets(page);
+  await prepareGame(page, { seed: SEED, settings: CASE.settings });
+  await loadGame(page, ORIGINAL);
+  for (const step of CASE.steps.slice(0, 20)) await playMove(page, step.move);
+
+  await click(page, '#menu-button');
+  for (const id of ['toggle-symbols', 'toggle-match-mode', 'toggle-swap-mode', 'toggle-flair']) await click(page, `#${id}`);
+  await click(page, '#settings-colors-btn');
+  await page.locator('#colors-list input').nth(2).evaluate((el) => {
+    el.value = '#123456';
+    el.dispatchEvent(new Event('change'));
+  });
+  await click(page, '#colors-apply');
+  await click(page, '#settings-effects-btn');
+  for (const id of ['toggle-particles', 'toggle-starfield', 'toggle-game-speed']) await click(page, `#${id}`);
+  await click(page, '#effects-close');
+  await click(page, '#settings-sounds-btn');
+  await page.locator('#sounds-list .sound-toggle').nth(1).dispatchEvent('click');
+  await click(page, '#sounds-close');
+
+  return page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
+}
+
+/** Open a page with exactly `saved` in localStorage; read everything that depends on it. */
+async function viewWithSavedData(browser, url, saved) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await useOfflineAssets(page);
+  await page.addInitScript(({ seed, saved }) => {
+    Date.now = () => seed;
+    localStorage.clear();
+    for (const [k, v] of Object.entries(saved)) localStorage.setItem(k, v);
+  }, { seed: SEED, saved });
+  await page.goto(url);
+  await installOriginalHook(page);
+  await page.waitForTimeout(1000);
+
+  const text = (sel) => page.locator(sel).innerText();
+  const view = { score: await text('#score') };
+  for (const id of ['toggle-symbols', 'toggle-swap-mode', 'toggle-match-mode', 'toggle-colors', 'toggle-sound', 'toggle-flair']) {
+    view[id] = await text(`#${id}`);
+  }
+  view.board = await page.evaluate(() => window.__boxedIn.snapshotBoard());
+  await click(page, '#settings-goals-btn');
+  view.collection = await text('#goals-list');
+  view.stats = await text('#goals-stats');
+  await click(page, '#goals-close');
+  await click(page, '#settings-colors-btn');
+  view.colors = await page.locator('#colors-list input').evaluateAll((els) => els.map((e) => e.value));
+  await click(page, '#colors-close');
+  await click(page, '#settings-effects-btn');
+  view.effects = await page.locator('#effects-list .effects-button').allInnerTexts();
+  await click(page, '#effects-close');
+  await click(page, '#settings-sounds-btn');
+  view.sounds = await page.locator('#sounds-list .sound-toggle').allInnerTexts();
+  view.errors = errors;
+  await context.close();
+  return view;
+}
+
+test('the game loads data saved by the original exactly as the original does', async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const saved = await saveFromOriginal(page);
+  expect(Object.keys(saved).sort()).toEqual(['boxedIn_colors', 'boxedIn_goals', 'boxedIn_settings', 'boxedin-replay']);
+
+  const original = await viewWithSavedData(browser, ORIGINAL, saved);
+  const game = await viewWithSavedData(browser, GAME, saved);
+
+  // The saved data really is non-default, so this compares something meaningful.
+  expect(original.score).not.toBe('Score: 0');
+  expect(original.colors).toContain('#123456');
+  expect(original.sounds).toContain('Off');
+  expect(original.collection).not.toMatch(/^(\?\?\?\s*)+$/);
+  expect(original.errors).toEqual([]);
+
+  expect(game).toEqual(original);
+});

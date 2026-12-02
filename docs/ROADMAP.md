@@ -27,7 +27,7 @@ until `legacy.js` is gone.
       plus bridge, trifecta and blob.
 - [x] **1.5 `core/cube.js`, `core/board.js` and `core/matching.js`.** Fixture parity now runs headless in Node, with no
       browser involved.
-- [ ] **1.6 `persistence/`**: storage, settings, colors and progress, using the same keys and data shapes. Add a test that
+- [x] **1.6 `persistence/`**: storage, settings, colors and progress, using the same keys and data shapes. Add a test that
       data saved by the original loads correctly.
 - [ ] **1.7 `game/`**: the event emitter, game state, the turn flow and `core/scoring.js`. The turn flow emits events
       and no longer calls the DOM or sound directly.
@@ -86,6 +86,9 @@ Candidate work:
 - **Matches that fit no pattern are missing from the stats.** `classifyShape` returns null for groups of 5 or fewer cells
   that match no pattern (the mirrored S, i.e. a Z; a 3-cube corner; most 5-cube shapes), and `recordMatch` returns before
   counting `totalMatches` and `totalCubesCleared`. Score is not affected. Decide whether Z should count as an S.
+- **Saved colors are fragile.** `ColorManager.save()` does not catch storage errors (the other managers do), so a full or
+  blocked localStorage throws from the Colors panel's Apply button. On load, a saved color map replaces the defaults
+  wholesale, so a save missing a color key loads that color as `undefined`. Both are pinned in `tests/unit/persistence.test.js`.
 - To investigate: changing the color count while a chain is still resolving calls `initBoard()` while
   `processMatches` timers are still pending.
 
@@ -156,3 +159,13 @@ Candidate work:
 - 2026-12-02 (1.5): The global rename `logicalCubes` → `board.cubes` also renamed the parameter of `InstancedCubeRenderer.render(logicalCubes)`.
   The unit tests passed, but the build failed. The parameter was restored, and that method is again identical to the original.
   CLAUDE.md now says to run the build before the tests.
+- 2026-12-02 (1.6): `persistence/` contains `storage.js` (the four keys), `settings.js` (`SettingsManager`), `colors.js` (`ColorManager`,
+  `DEFAULT_COLOR_MAP`) and `progress.js` (`Progress`, the data half of `GoalsManager`). All were moved verbatim. Each class takes a
+  storage object, defaulting to `localStorage`. `Progress` calls an `onDiscover(key)` hook where the original called
+  `queueToast`. In `legacy.js`, `GoalsManager extends Progress` and adds the toast and the Collection panel; those move to `ui/` in 1.10.
+- 2026-12-02 (1.6): Compatibility with saved data is checked in two places:
+  - `tests/unit/persistence.test.js` runs the original classes and ours on the same storage: loading full, older, partial
+    and corrupt saves; saving in both directions; and 400 random progress events with identical saved JSON after each.
+  - `tests/e2e/saved-data.spec.js` plays the original until it has saved real data, then loads that data into both pages and
+    compares the score, settings, Collection, stats, colors, effects and sounds. Pointing the game at a different settings key
+    makes it fail.

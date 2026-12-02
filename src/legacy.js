@@ -6,7 +6,10 @@ import * as THREE from 'three';
 import { COLOR_KEYS, GRID_SIZE, SPACING, OFFSET, WALL_POS, SPEED_MAP, SCORE, TIMING } from './config.js';
 import { canSwap } from './core/adjacency.js';
 import { Board } from './core/board.js';
-import { SHAPES, classifyShape } from './core/shapes.js';
+import { STORAGE_KEYS } from './persistence/storage.js';
+import { Progress } from './persistence/progress.js';
+import { SettingsManager } from './persistence/settings.js';
+import { ColorManager } from './persistence/colors.js';
 
 // ============================================
 // SOUND MANAGER
@@ -162,87 +165,23 @@ let gameSpeed = 1.0;
 // ============================================
 // GOALS MANAGER
 // ============================================
-class GoalsManager {
+
+// Progress data lives in persistence/progress.js; this subclass adds the toast and the
+// Collection panel (they move to ui/ in step 1.10).
+class GoalsManager extends Progress {
     constructor() {
-        this.storageKey = 'boxedIn_goals';
-        this.shapes = SHAPES;
-        this.data = this.load();
+        super();
         this.toastQueue = [];
         this.isShowingToast = false;
     }
-    
-    getDefaultData() {
-        const shapes = {};
-        for (const key of Object.keys(this.shapes)) shapes[key] = { count: 0, firstDate: null };
-        return {
-            shapes,
-            stats: { totalCubesCleared: 0, totalMatches: 0, maxCombo: 0, boxedInBonuses: 0, tripleThreats: 0, smartMoves: 0, lineClears: 0, panelClears: 0, lifetimeScore: 0 },
-            firstPlayed: new Date().toISOString(),
-            lastPlayed: new Date().toISOString()
-        };
-    }
-    
-    load() {
-        try {
-            const saved = localStorage.getItem(this.storageKey);
-            if (saved) {
-                const data = JSON.parse(saved);
-                const defaults = this.getDefaultData();
-                for (const key of Object.keys(defaults.shapes)) {
-                    if (!data.shapes[key]) data.shapes[key] = defaults.shapes[key];
-                }
-                for (const key of Object.keys(defaults.stats)) {
-                    if (data.stats[key] === undefined) data.stats[key] = defaults.stats[key];
-                }
-                return data;
-            }
-        } catch (e) { console.warn('Failed to load goals:', e); }
-        return this.getDefaultData();
-    }
-    
-    save() {
-        try {
-            this.data.lastPlayed = new Date().toISOString();
-            localStorage.setItem(this.storageKey, JSON.stringify(this.data));
-        } catch (e) { console.warn('Failed to save goals:', e); }
-    }
-    
-    reset() { this.data = this.getDefaultData(); this.save(); }
-    
-    recordMatch(cubes) {
-        const shape = classifyShape(cubes);
-        if (!shape) return;
-        
-        const wasNew = this.data.shapes[shape].count === 0;
-        this.data.shapes[shape].count++;
-        if (!this.data.shapes[shape].firstDate) this.data.shapes[shape].firstDate = new Date().toISOString();
-        this.data.stats.totalMatches++;
-        this.data.stats.totalCubesCleared += cubes.length;
-        this.save();
-        
-        if (wasNew) this.queueToast(shape);
-        //console.log(`📊 Shape: ${shape} (${this.data.shapes[shape].count})`);
-    }
-    
-    recordBoxedIn() { this.data.stats.boxedInBonuses++; this.save(); }
-    recordTripleThreat() { this.data.stats.tripleThreats = (this.data.stats.tripleThreats || 0) + 1; this.save(); }
-    recordSmartMove() { this.data.stats.smartMoves++; this.save(); }
-    recordLineClears(count) { this.data.stats.lineClears += count; this.save(); }
-    recordPanelClear() {
-        this.data.stats.panelClears = (this.data.stats.panelClears || 0) + 1;
-        const wasNew = this.data.shapes['panel-clear'].count === 0;
-        this.data.shapes['panel-clear'].count++;
-        if (!this.data.shapes['panel-clear'].firstDate) this.data.shapes['panel-clear'].firstDate = new Date().toISOString();
-        this.save();
-        if (wasNew) this.queueToast('panel-clear');
-    }
-    updateMaxCombo(combo) { if (combo > this.data.stats.maxCombo) { this.data.stats.maxCombo = combo; this.save(); } }
-    
+
+    onDiscover(key) { this.queueToast(key); }
+
     queueToast(key) {
         this.toastQueue.push(key);
         if (!this.isShowingToast) this.showNextToast();
     }
-    
+
     showNextToast() {
         if (!this.toastQueue.length) { this.isShowingToast = false; return; }
         this.isShowingToast = true;
@@ -260,23 +199,7 @@ class GoalsManager {
             setTimeout(() => this.showNextToast(), 300);
         }, 2500);
     }
-    
-    getSortedGoals(sortBy = 'count') {
-        const goals = Object.entries(this.data.shapes).map(([key, data]) => ({
-            key, ...this.shapes[key], count: data.count, firstDate: data.firstDate
-        }));
-        
-        if (sortBy === 'count') goals.sort((a, b) => b.count - a.count);
-        else if (sortBy === 'date') goals.sort((a, b) => {
-            if (!a.firstDate && !b.firstDate) return 0;
-            if (!a.firstDate) return 1;
-            if (!b.firstDate) return -1;
-            return new Date(b.firstDate) - new Date(a.firstDate);
-        });
-        else if (sortBy === 'name') goals.sort((a, b) => a.name.localeCompare(b.name));
-        return goals;
-    }
-    
+
     renderPanel(sortBy = 'count') {
         const list = document.getElementById('goals-list');
         const stats = document.getElementById('goals-stats');
@@ -601,42 +524,7 @@ const board = new Board({
 });
 
 
-// Color Manager
-const defaultColorMap = {
-    'red': 0xff0000, 'green': 0x33cc00, 'blue': 0x0000ff,
-    'yellow': 0xfffd00, 'magenta': 0xac00dc,
-    'cyan': 0x00ddff, 'gray': 0xaaaaaa, 'orange': 0xeaaa04
-};
 
-class ColorManager {
-    constructor() {
-        this.storageKey = 'boxedIn_colors';
-        this.colorNames = [...COLOR_KEYS];
-        this.data = this.load();
-    }
-    
-    getDefaultData() {
-        const colors = {};
-        for (const key of this.colorNames) colors[key] = defaultColorMap[key];
-        return { colors };
-    }
-    
-    load() {
-        try {
-            const saved = localStorage.getItem(this.storageKey);
-            if (saved) return { ...this.getDefaultData(), ...JSON.parse(saved) };
-        } catch (e) {}
-        return this.getDefaultData();
-    }
-    
-    save() { localStorage.setItem(this.storageKey, JSON.stringify(this.data)); }
-    reset() { this.data = this.getDefaultData(); this.save(); }
-    getColor(key) { return this.data.colors[key]; }
-    setColor(key, hex) { this.data.colors[key] = hex; }
-    getColorMap() { return { ...this.data.colors }; }
-    hexToInt(hex) { return parseInt(hex.replace('#', ''), 16); }
-    intToHex(int) { return '#' + int.toString(16).padStart(6, '0'); }
-}
 
 const colorManager = new ColorManager();
 const colorMap = colorManager.getColorMap();
@@ -645,64 +533,6 @@ const allColorKeys = Object.keys(colorMap);
 // ============================================
 // SETTINGS MANAGER - Persists game preferences
 // ============================================
-class SettingsManager {
-    constructor() {
-        this.storageKey = 'boxedIn_settings';
-        this.data = this.load();
-    }
-    
-    getDefaultData() {
-        return {
-            soundEnabled: true,
-            usingNumbers: false,
-            swapMode: 'moore',
-            minMatchSize: 4,
-            colorCount: 6,
-            flairEnabled: false,
-            flairSpinningCubes: false,
-            flairParticleDensity: 'normal',
-            flairGameSpeed: 'normal',
-            flairTextPopups: true,
-            flairStarfield: true,
-            flairMatchFlash: true,
-            sndClick: true,
-            sndSwap: true,
-            sndMatch: true,
-            sndExplode: true,
-            sndCombo: true,
-            sndLineClear: true,
-            sndBoxedIn: true,
-            sndSmartMove: true,
-            sndInvalidSwap: true,
-            sndGoalDiscovered: true
-        };
-    }
-    
-    load() {
-        try {
-            const saved = localStorage.getItem(this.storageKey);
-            if (saved) {
-                const parsed = JSON.parse(saved);
-                // Merge with defaults to handle any new settings
-                return { ...this.getDefaultData(), ...parsed };
-            }
-        } catch (e) { console.warn('Failed to load settings:', e); }
-        return this.getDefaultData();
-    }
-    
-    save() {
-        try {
-            localStorage.setItem(this.storageKey, JSON.stringify(this.data));
-        } catch (e) { console.warn('Failed to save settings:', e); }
-    }
-    
-    get(key) { return this.data[key]; }
-    
-    set(key, value) {
-        this.data[key] = value;
-        this.save();
-    }
-}
 
 const settingsManager = new SettingsManager();
 
@@ -985,7 +815,7 @@ function recordSnapshot() {
 
 function saveMoveLog() {
     try {
-        localStorage.setItem('boxedin-replay', JSON.stringify(moveLog));
+        localStorage.setItem(STORAGE_KEYS.replay, JSON.stringify(moveLog));
     } catch (e) { console.warn('Failed to save replay:', e); }
 }
 
