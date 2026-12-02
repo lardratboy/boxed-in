@@ -7,11 +7,11 @@ import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../../original/boxed-in.html', import.meta.url), 'utf8');
 
-/** Source of a top-level declaration starting with `head` at column 0, through its closing `}`. */
-function declaration(head) {
+/** Source of a top-level declaration starting with `head` at column 0, through its closing line. */
+function declaration(head, end = '\n}\n') {
   const start = html.indexOf(`\n${head}`);
   if (start < 0) throw new Error(`original has no top-level ${head.trim()}`);
-  return html.slice(start, html.indexOf('\n}\n', start) + 3);
+  return html.slice(start, html.indexOf(end, start) + end.length);
 }
 
 function evaluate(source, name, deps) {
@@ -34,6 +34,14 @@ export function loadOriginalFunction(name, deps = {}) {
  */
 export function loadOriginalClass(name, deps = {}) {
   return evaluate(declaration(`class ${name} {`), name, deps);
+}
+
+/**
+ * @param {string} name  object constant declared at column 0 as `const name = {`, ending `};`
+ * @returns {unknown}
+ */
+export function loadOriginalConst(name) {
+  return evaluate(declaration(`const ${name} = {`, '\n};\n'), name, {});
 }
 
 /** A localStorage stand-in for classes that load or save in their constructor. */
