@@ -17,7 +17,7 @@ until `legacy.js` is gone.
       `snapshotBoard()`, `score` and `gameRng.getState()`. Cover at least 3 seeds, crossed with the settings
       colors 5/6/8, match 3/4/5 and swap modes. Write the results to `tests/fixtures/`. (The original's top-level
       `let` and `function` names can be reached from `page.evaluate`.)
-- [ ] **1.2 Lift into a module.** Move the markup to `index.html`, the CSS to `src/styles/` and the script to
+- [x] **1.2 Lift into a module.** Move the markup to `index.html`, the CSS to `src/styles/` and the script to
       `src/legacy.js`, importing three from npm. Add the dev `window.__boxedIn` hook, using the contract in `tests/e2e/driver.js`. Parity passes with
       `PARITY_TARGET=/index.html`, and the
       game plays the same way.
@@ -107,3 +107,15 @@ Candidate work:
   the panel-clear bonus needs a unit test in 1.7.
 - 2026-12-02 (1.1): The capture is deterministic: `--check` reproduced all three files byte for byte. Seed 4242424242 with 8 colors
   settles to the same starting board under match-4 and match-5, so there are 26 distinct starting boards rather than 27. This is expected.
+- 2026-12-02 (1.2): `src/legacy.js` is byte-identical to the original's script (lines 1285–4017) apart from the
+  `import * as THREE` at the top and the hook at the bottom. The hook is behind `import.meta.env.DEV`, so production
+  builds don't include it. A scan for assignments to undeclared variables, which strict mode would reject, found none,
+  and the UI tour runs every handler without errors.
+- 2026-12-02 (1.2): The CSS is split into 12 files in `src/styles/`, imported by `index.css` in the original order. The only
+  rule that moved is the original's last rule, `#goal-toast .toast-text strong`, which went to `toast.css`; no other
+  rule targets that element. The markup in `index.html` is identical to the original's. The counter.dev script stays for now (see Backlog).
+- 2026-12-02 (1.2): three.js is now bundled (565 kB minified, 142 kB gzipped) instead of loaded from a CDN, so
+  `chunkSizeWarningLimit` is 700 kB.
+- 2026-12-02 (1.2): `smoke-game.spec.js` replaced `smoke-original.spec.js`. It runs the same boot test and a full UI tour against
+  both pages. Screenshots of the original and the new page with the same seed are identical apart from the starfield
+  (`Math.random`).

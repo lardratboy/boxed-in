@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BOXED IN - build 0.9</title>
+    <script src="https://cdn.counter.dev/script.js" data-id="7e2eb1d7-8adf-4c48-a2ce-fa85819300d1" data-utcoffset="-7"></script>
+    <link rel="stylesheet" href="/src/styles/index.css">
+</head>
+<body>
+
+<div id="ui-layer">
+    <h1>BOXED IN</h1>
+    <div id="status-bar">
+        <div id="blocks-counter">🟦 0</div>
+        <div id="score">Score: 0</div>
+        <div id="combo-display"><span class="combo-label">COMBO </span><span class="combo-multiplier"></span></div>
+    </div>
+    <div id="combo-teaser"></div>
+</div>
+
+<!-- Menu Button -->
+<button id="menu-button">
+    <span></span>
+    <span></span>
+    <span></span>
+</button>
+
+<!-- Settings Overlay -->
+<div id="settings-overlay">
+    <div id="settings-panel">
+        <div id="settings-header">
+            <h2>SETTINGS</h2>
+        </div>
+        <div id="settings-content">
+            <div class="settings-row">
+                <span class="settings-label">Display</span>
+                <div class="settings-controls">
+                    <button class="settings-button" data-setting="symbols" id="toggle-symbols">Numbers</button>
+                </div>
+            </div>
+            <div class="settings-row">
+                <span class="settings-label">Swap Mode</span>
+                <div class="settings-controls">
+                    <button class="settings-button" data-setting="swap" id="toggle-swap-mode">4-Neighbor</button>
+                </div>
+            </div>
+            <div class="settings-row">
+                <span class="settings-label">Match Size</span>
+                <div class="settings-controls">
+                    <button class="settings-button" data-setting="match" id="toggle-match-mode">Match 3+</button>
+                </div>
+            </div>
+            <div class="settings-row">
+                <span class="settings-label">Colors</span>
+                <div class="settings-controls">
+                    <button class="settings-button" data-setting="colors" id="toggle-colors">6 Colors</button>
+                    <button id="settings-colors-btn">...</button>
+                </div>
+            </div>
+            <div class="settings-row">
+                <span class="settings-label">Sound</span>
+                <div class="settings-controls">
+                    <button class="settings-button" data-setting="sound" id="toggle-sound">🔊 On</button>
+                    <button id="settings-sounds-btn">...</button>
+                </div>
+            </div>
+            <div class="settings-row">
+                <span class="settings-label">Effects</span>
+                <div class="settings-controls">
+                    <button class="settings-button disabled" data-setting="flair" id="toggle-flair">Off</button>
+                    <button id="settings-effects-btn">...</button>
+                </div>
+            </div>
+            <button class="settings-button" id="settings-replay-btn">⏮ Replay Mode</button>
+            <button class="settings-button" id="settings-goals-btn">📖 Collection</button>
+        </div>
+    </div>
+</div>
+
+<div id="bonus-container"></div>
+
+<!-- Goals Panel -->
+<div id="goals-overlay">
+    <div id="goals-panel">
+        <div id="goals-header">
+            <h2>COLLECTION</h2>
+            <button id="goals-close">✕</button>
+        </div>
+        <div id="goals-sort">
+            <button class="sort-btn active" data-sort="count">Count</button>
+            <button class="sort-btn" data-sort="date">Date</button>
+            <button class="sort-btn" data-sort="name">Name</button>
+        </div>
+        <div id="goals-list"></div>
+        <div id="goals-stats"></div>
+        <div id="goals-footer">
+            <button id="reset-btn">Reset Progress...</button>
+        </div>
+    </div>
+</div>
+
+<!-- Reset Confirmation -->
+<div id="reset-confirm">
+    <div id="reset-dialog">
+        <h3>Reset Progress?</h3>
+        <p>This will clear all discovered shapes and statistics.<br><br>This cannot be undone.</p>
+        <div class="btn-group">
+            <button id="reset-cancel">Cancel</button>
+            <button id="reset-confirm-btn">Reset</button>
+        </div>
+    </div>
+</div>
+
+<!-- Color Customization Panel -->
+<div id="colors-overlay">
+    <div id="colors-panel">
+        <div id="colors-header">
+            <h2>CUSTOMIZE COLORS</h2>
+            <button id="colors-close">✕</button>
+        </div>
+        <div id="colors-list"></div>
+        <div id="colors-footer">
+            <button id="colors-reset">Reset Defaults</button>
+            <button id="colors-apply">Apply</button>
+        </div>
+    </div>
+</div>
+
+<!-- Effects Panel -->
+<div id="effects-overlay">
+    <div id="effects-panel">
+        <div id="effects-header">
+            <h2>EFFECTS</h2>
+            <button id="effects-close">✕</button>
+        </div>
+        <div id="effects-list">
+            <div class="effects-row">
+                <span class="effects-label">Game Speed</span>
+                <button class="effects-button" id="toggle-game-speed">Normal</button>
+            </div>
+            <div class="effects-row">
+                <span class="effects-label">Spinning Cubes</span>
+                <button class="effects-button" id="toggle-spinning">On</button>
+            </div>
+            <div class="effects-row">
+                <span class="effects-label">Particles</span>
+                <button class="effects-button" id="toggle-particles">Normal</button>
+            </div>
+            <div class="effects-row">
+                <span class="effects-label">Text Popups</span>
+                <button class="effects-button" id="toggle-popups">On</button>
+            </div>
+            <div class="effects-row">
+                <span class="effects-label">Starfield</span>
+                <button class="effects-button" id="toggle-starfield">On</button>
+            </div>
+            <div class="effects-row">
+                <span class="effects-label">Match Flash</span>
+                <button class="effects-button" id="toggle-match-flash">On</button>
+            </div>
+        </div>
+        <div id="effects-footer">
+            <button id="effects-reset">Reset Defaults</button>
+        </div>
+    </div>
+</div>
+
+<!-- Sounds Panel -->
+<div id="sounds-overlay">
+    <div id="sounds-panel">
+        <div id="sounds-header">
+            <h2>SOUND EFFECTS</h2>
+            <button id="sounds-close">✕</button>
+        </div>
+        <div id="sounds-list"></div>
+        <div id="sounds-footer">
+            <button id="sounds-all-on">All On</button>
+            <button id="sounds-all-off">All Off</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div id="goal-toast">
+    <span class="toast-icon"></span>
+    <span class="toast-text"></span>
+</div>
+
+<div class="controls">Select a cube, then click a neighbor to swap. Match N+ to clear! | R = replay, Space = auto-play | Please leave feedback</div>
+
+<div id="debug-bar"></div>
+
+<div id="replay-bar">
+    <button id="replay-start" title="First move">⏮</button>
+    <button id="replay-back" title="Step back">◀</button>
+    <button id="replay-fwd" title="Step forward">▶</button>
+    <button id="replay-auto" title="Auto-play">⏩</button>
+    <button id="replay-end" title="Latest move">⏭</button>
+    <button id="replay-speed" title="Playback speed">1×</button>
+    <input type="range" id="replay-slider" min="0" max="0" value="0">
+    <span id="replay-label">Move 0 / 0</span>
+    <button id="replay-play-from" title="Play from here">▶ Play</button>
+    <button id="replay-export" title="Export replay">💾</button>
+    <button id="replay-import" title="Import replay">📂</button>
+    <button id="replay-exit" title="Exit replay">✕</button>
+</div>
+<div id="replay-move-indicator"></div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+/* Order matters: same cascade order as the <style> block in original/boxed-in.html. */
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;600&display=swap');
+@import './base.css';
+@import './hud.css';
+@import './menu.css';
+@import './settings.css';
+@import './bonus.css';
+@import './collection.css';
+@import './toast.css';
+@import './colors.css';
+@import './effects.css';
+@import './sounds.css';
+@import './replay.css';
+@import './debug.css';
