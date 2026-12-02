@@ -112,13 +112,17 @@ World position = `grid * 1.1 + 0.5`. Each wall sits at `-0.6` on its fixed axis.
 Commands (run `npx playwright install chromium` once per machine):
 - `npm run dev`: Vite dev server
 - `npm test`: Vitest (core logic and fixture parity)
-- `npm run test:e2e`: Playwright
+- `npm run test:e2e`: Playwright: the smoke test plus parity against the golden fixtures (about 6 min).
+  For a quick run use `npx playwright test --grep s1000-c6`. To test a page other than the original, set
+  `PARITY_TARGET=/index.html`.
+- `npm run fixtures:capture`: regenerate `tests/fixtures/original/` from the original (about 3 min).
+  The original is frozen, so this should never be needed. `-- --check` re-captures and compares instead of writing.
 - `npm run build`: production bundle in `dist/`
 - `open original/boxed-in.html`: run the prototype for side-by-side comparison
 
 ## Conventions
 
 - Keep modules small (about 300 lines at most) and use named exports. Add no new globals. The only exception is a dev-only
-  `window.__boxedIn` hook that Playwright uses.
+  `window.__boxedIn` hook that Playwright uses. Its contract is documented at the top of `tests/e2e/driver.js`.
 - Constants such as grid size, spacing, timings and score values live in `src/config.js`. Logic contains no magic numbers.
 - Text inserted into the DOM from data goes through `textContent`, or is escaped first.

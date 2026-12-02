@@ -11,14 +11,15 @@ until `legacy.js` is gone.
 
 - [x] **1.0 Scaffold.** Add `package.json`, Vite, Vitest, Playwright and `three@0.128.0`, plus the npm scripts
       listed in CLAUDE.md. `npm run dev` should serve the original game unchanged.
-- [ ] **1.1 Golden fixtures from the original.** A Playwright script loads `original/boxed-in.html` with
+- [x] **1.1 Golden fixtures from the original.** A Playwright script loads `original/boxed-in.html` with
       `Date.now` stubbed to a fixed seed, sets `hasUserInteracted = true` and a near-zero `gameSpeed`, and
       runs a scripted list of moves through `trySwap`, waiting for `isProcessing` to clear after each one. After every move it records
       `snapshotBoard()`, `score` and `gameRng.getState()`. Cover at least 3 seeds, crossed with the settings
       colors 5/6/8, match 3/4/5 and swap modes. Write the results to `tests/fixtures/`. (The original's top-level
       `let` and `function` names can be reached from `page.evaluate`.)
 - [ ] **1.2 Lift into a module.** Move the markup to `index.html`, the CSS to `src/styles/` and the script to
-      `src/legacy.js`, importing three from npm. Add the dev `window.__boxedIn` hook. The parity test passes, and the
+      `src/legacy.js`, importing three from npm. Add the dev `window.__boxedIn` hook, using the contract in `tests/e2e/driver.js`. Parity passes with
+      `PARITY_TARGET=/index.html`, and the
       game plays the same way.
 - [ ] **1.3 `config.js`, `core/rng.js` and `core/adjacency.js`**, with unit tests that cover every cross-face edge in
       each swap mode.
@@ -94,3 +95,15 @@ Candidate work:
 - 2026-12-02 (1.0): Playwright tests block `cdn.counter.dev` (`tests/e2e/helpers.js`) so test runs don't count as visits.
   Until 1.2 the e2e tests need network access, because the original loads three.js and its fonts from CDNs.
 - 2026-12-02 (1.0): Vitest uses `passWithNoTests` so `npm test` succeeds before unit tests exist. Remove it once 1.3 adds them.
+- 2026-12-02 (1.1): Fixtures cover 3 seeds × 27 settings combinations (colors 5/6/8, match 3/4/5, swap neumann/moore/free),
+  with 40 moves each: 3,240 moves in total, about 2,200 of which make a match. They are stored as 3 files of about 300 KB, one per seed.
+  Moves come from a mulberry32 chooser with its own seed, so the game's RNG is untouched; 80% of moves are picked to make a match when one exists.
+  The fixtures record the board, score, RNG state and combo level after each move, plus the final shape counts and stats.
+- 2026-12-02 (1.1): Parity runs at `gameSpeed = 0`. Every gameplay timer then fires in the order it was scheduled, which in
+  this code is the same as the order of their delays, so results match normal speed. The game logic never reads frame timing.
+- 2026-12-02 (1.1): Tests serve three.js from `node_modules` (byte-identical to the CDN r128 file) and block fonts and
+  analytics, so parity runs offline. Fonts only change the letters drawn on cube textures.
+- 2026-12-02 (1.1): The fixtures never contain a u-shape, a U-shape or a panel clear. Step 1.4 covers those shapes with unit tests;
+  the panel-clear bonus needs a unit test in 1.7.
+- 2026-12-02 (1.1): The capture is deterministic: `--check` reproduced all three files byte for byte. Seed 4242424242 with 8 colors
+  settles to the same starting board under match-4 and match-5, so there are 26 distinct starting boards rather than 27. This is expected.
