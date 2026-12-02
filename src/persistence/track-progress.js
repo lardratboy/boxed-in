@@ -1,0 +1,39 @@
+/**
+ * Progress tracking: records live play (clicked, not a replay) into the lifetime stats
+ * and Collection by listening to turn events. Mirrors the original processMatches's
+ * goalsManager calls.
+ *
+ * Subscribe this after the combo HUD: on CHAIN_END the HUD reads the previous best
+ * combo before updateMaxCombo raises it.
+ */
+import { EVENTS } from '../game/events.js';
+
+/**
+ * @param {import('../game/events.js').Emitter} events
+ * @param {import('./progress.js').Progress} progress
+ */
+export function trackProgress(events, progress) {
+    const live = (e) => e.interacted && !e.replaying;
+
+    events.on(EVENTS.ROUND, (e) => {
+        if (live(e)) e.groups.forEach(group => progress.recordMatch(group));
+    });
+
+    events.on(EVENTS.BONUS, (e) => {
+        if (!live(e)) return;
+        if (e.type === 'boxedIn') progress.recordBoxedIn();
+        else if (e.type === 'tripleThreat') progress.recordTripleThreat();
+        else if (e.type === 'smartMove') progress.recordSmartMove();
+        else if (e.type === 'lineClear') progress.recordLineClears(e.count);
+        else if (e.type === 'panelClear') progress.recordPanelClear();
+    });
+
+    events.on(EVENTS.CHAIN_END, (e) => {
+        if (!live(e)) return;
+        progress.updateMaxCombo(e.comboLevel);
+        if (e.cubesCleared > 0) {
+            progress.data.stats.lifetimeScore = e.score;
+            progress.save();
+        }
+    });
+}

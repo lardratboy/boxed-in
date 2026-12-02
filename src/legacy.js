@@ -3,13 +3,16 @@
 // is gone; see docs/ROADMAP.md. What remains is the original code, unchanged apart from
 // using the extracted modules, plus the dev-only test hook at the bottom.
 import * as THREE from 'three';
-import { COLOR_KEYS, GRID_SIZE, SPACING, OFFSET, WALL_POS, SPEED_MAP, SCORE, TIMING } from './config.js';
-import { canSwap } from './core/adjacency.js';
+import { COLOR_KEYS, GRID_SIZE, SPACING, OFFSET, WALL_POS, SPEED_MAP } from './config.js';
 import { Board } from './core/board.js';
+import { Emitter, EVENTS } from './game/events.js';
+import { GameState } from './game/game-state.js';
+import { Turn } from './game/turn.js';
 import { STORAGE_KEYS } from './persistence/storage.js';
 import { Progress } from './persistence/progress.js';
 import { SettingsManager } from './persistence/settings.js';
 import { ColorManager } from './persistence/colors.js';
+import { trackProgress } from './persistence/track-progress.js';
 
 // ============================================
 // SOUND MANAGER
@@ -151,11 +154,12 @@ class RetroSoundManager {
 const soundManager = new RetroSoundManager();
 
 // ============================================
-// GAME SPEED COEFFICIENT
+// GAME STATE & EVENTS
 // ============================================
-// Multiplier for all gameplay timing: 1.0 = normal, 0.5 = fast, 2.0 = slow
-// Near-zero used internally by settleBoard() for instant init
-let gameSpeed = 1.0;
+// Score, combo, selection, turn flags and gameSpeed live in game/game-state.js; the turn
+// flow (game/turn.js) emits events that the handlers further down turn into DOM and sound.
+const events = new Emitter();
+const state = new GameState(events);
 
 // ============================================
 // LOGICAL DATA STRUCTURES
@@ -708,19 +712,9 @@ const cubeRenderer = new InstancedCubeRenderer(scene);
 let usingNumbers = settingsManager.get('usingNumbers');
 let swapMode = settingsManager.get('swapMode');
 let minMatchSize = settingsManager.get('minMatchSize');
-let score = goalsManager.data.stats.lifetimeScore || 0;
-let displayedScore = score;
+state.score = goalsManager.data.stats.lifetimeScore || 0;
+let displayedScore = state.score;
 let scoreAnimationId = null;
-let comboLevel = 0;
-let comboCubesTotal = 0;
-let isProcessing = false;
-let hasUserInteracted = false;
-let selectedCube = null; // Reference to LogicalCube
-
-function saveLifetimeScore() {
-    goalsManager.data.stats.lifetimeScore = score;
-    goalsManager.save();
-}
 
 const flairSettings = {
     enabled: settingsManager.get('flairEnabled'),
@@ -733,7 +727,7 @@ const flairSettings = {
 };
 
 // Apply gameSpeed from flair setting
-gameSpeed = SPEED_MAP[flairSettings.gameSpeed] || 1.0;
+state.gameSpeed = SPEED_MAP[flairSettings.gameSpeed] || 1.0;
 
 // Apply starfield visibility
 starfield.visible = flairSettings.starfield;
@@ -789,7 +783,7 @@ function initMoveLog() {
     moveLog.settings = { colorCount, minMatchSize, swapMode };
     moveLog.moves = [];
     moveLog.snapshots = [board.snapshot()];
-    moveLog.scores = [score];
+    moveLog.scores = [state.score];
     moveLog.rngStates = [board.rng.getState()];
 }
 
@@ -802,7 +796,7 @@ function recordMove(c1, c2) {
 
 function recordSnapshot() {
     moveLog.snapshots.push(board.snapshot());
-    moveLog.scores.push(score);
+    moveLog.scores.push(state.score);
     moveLog.rngStates.push(board.rng.getState());
     // Trim to sliding window
     while (moveLog.moves.length > moveLog.maxWindow) {
@@ -829,7 +823,7 @@ let liveStateSnapshot = null;
 let liveScore = 0;
 
 function enterReplayMode() {
-    if (replayMode || isProcessing) return;
+    if (replayMode || state.isProcessing) return;
     if (moveLog.snapshots.length < 2) {
         console.log('Not enough moves to replay');
         return;
@@ -837,7 +831,7 @@ function enterReplayMode() {
     
     // Save live state so we can restore on exit
     liveStateSnapshot = board.snapshot();
-    liveScore = score;
+    liveScore = state.score;
     
     replayMode = true;
     replayData = moveLog;
@@ -858,8 +852,8 @@ function exitReplayMode() {
     if (!replayMode) return;
     replayMode = false;
     replayAutoPlaying = false;
-    if (replayAnimating && savedGameSpeed !== null) { gameSpeed = savedGameSpeed; savedGameSpeed = null; }
-    replayAnimating = false;
+    if (state.replayAnimating && savedGameSpeed !== null) { state.gameSpeed = savedGameSpeed; savedGameSpeed = null; }
+    state.replayAnimating = false;
     replayData = null;
     
     // Restore live game state
@@ -867,9 +861,9 @@ function exitReplayMode() {
         board.restoreSnapshot(liveStateSnapshot);
         liveStateSnapshot = null;
     }
-    score = liveScore;
+    state.score = liveScore;
     displayedScore = liveScore;
-    document.getElementById('score').textContent = `Score: ${score.toLocaleString()}`;
+    document.getElementById('score').textContent = `Score: ${state.score.toLocaleString()}`;
     
     document.getElementById('replay-bar').classList.remove('active');
     document.getElementById('replay-move-indicator').classList.remove('active');
@@ -887,9 +881,9 @@ function playFromHere() {
     }
     
     // Set score to historical value at this point
-    score = replayData.scores[replayIndex] || 0;
-    displayedScore = score;
-    document.getElementById('score').textContent = `Score: ${score.toLocaleString()}`;
+    state.score = replayData.scores[replayIndex] || 0;
+    displayedScore = state.score;
+    document.getElementById('score').textContent = `Score: ${state.score.toLocaleString()}`;
     
     // Truncate moveLog to this fork point — new moves append from here
     moveLog.seed = replayData.seed;
@@ -902,16 +896,16 @@ function playFromHere() {
     // Exit replay without restoring live state
     replayMode = false;
     replayAutoPlaying = false;
-    if (replayAnimating && savedGameSpeed !== null) { gameSpeed = savedGameSpeed; savedGameSpeed = null; }
-    replayAnimating = false;
+    if (state.replayAnimating && savedGameSpeed !== null) { state.gameSpeed = savedGameSpeed; savedGameSpeed = null; }
+    state.replayAnimating = false;
     replayData = null;
     liveStateSnapshot = null;
     
     document.getElementById('replay-bar').classList.remove('active');
     document.getElementById('replay-move-indicator').classList.remove('active');
     
-    isProcessing = false;
-    hasUserInteracted = true;
+    state.isProcessing = false;
+    state.hasUserInteracted = true;
 }
 
 function replayJump(index) {
@@ -974,7 +968,6 @@ function updateReplayDisplay() {
 // ============================================
 // ANIMATED REPLAY & AUTO-PLAY (Phase 4)
 // ============================================
-let replayAnimating = false;
 let replayAutoPlaying = false;
 let playbackCoefficient = 1;
 let savedGameSpeed = null;
@@ -983,7 +976,7 @@ let playbackSpeedIndex = 2; // default 1×
 
 function replayAnimatedStep() {
     if (!replayMode || !replayData) return;
-    if (replayAnimating) return;
+    if (state.replayAnimating) return;
     if (replayIndex >= replayData.snapshots.length - 1) {
         replayAutoPlaying = false;
         updateAutoPlayButton();
@@ -1009,9 +1002,9 @@ function replayAnimatedStep() {
         return;
     }
     
-    replayAnimating = true;
-    savedGameSpeed = gameSpeed;
-    gameSpeed = savedGameSpeed / playbackCoefficient;
+    state.replayAnimating = true;
+    savedGameSpeed = state.gameSpeed;
+    state.gameSpeed = savedGameSpeed / playbackCoefficient;
     
     // Restore PRNG state to match original game at this point
     if (replayData.rngStates && replayData.rngStates[replayIndex] !== undefined) {
@@ -1026,20 +1019,20 @@ function replayAnimatedStep() {
     setTimeout(() => {
         cube1.isSelected = false;
         cube2.isSelected = false;
-        trySwap(cube1, cube2);
+        turn.trySwap(cube1, cube2);
     }, 300 / playbackCoefficient);
 }
 
 function onReplayChainComplete() {
-    replayAnimating = false;
-    if (savedGameSpeed !== null) { gameSpeed = savedGameSpeed; savedGameSpeed = null; }
+    state.replayAnimating = false;
+    if (savedGameSpeed !== null) { state.gameSpeed = savedGameSpeed; savedGameSpeed = null; }
     replayIndex++;
     
     // Snap score to historical value
     if (replayData && replayData.scores[replayIndex] !== undefined) {
-        score = replayData.scores[replayIndex];
-        displayedScore = score;
-        document.getElementById('score').textContent = `Score: ${score.toLocaleString()}`;
+        state.score = replayData.scores[replayIndex];
+        displayedScore = state.score;
+        document.getElementById('score').textContent = `Score: ${state.score.toLocaleString()}`;
     }
     
     updateReplayDisplay();
@@ -1110,7 +1103,7 @@ function importReplay() {
                 
                 // Save live state and enter replay with imported data
                 liveStateSnapshot = board.snapshot();
-                liveScore = score;
+                liveScore = state.score;
                 
                 replayMode = true;
                 replayData = data;
@@ -1151,38 +1144,18 @@ function initBoard() {
 }
 
 initBoard();
-document.getElementById('score').textContent = `Score: ${score.toLocaleString()}`;
+document.getElementById('score').textContent = `Score: ${state.score.toLocaleString()}`;
 
-// Selection & Swapping
-function selectCubeLogic(cube) {
-    if (selectedCube) {
-        selectedCube.isSelected = false;
-        selectedCube.scale = 1.0;
-    }
-    selectedCube = cube;
-    if (cube) {
-        cube.isSelected = true;
-        cube.scale = 1.15; // Animation handled by renderer reading this value
-        soundManager.click();
-    }
-}
+// Turn flow (game/turn.js). The swap mode is read live, as the Settings panel changes it.
+const turn = new Turn({ board, state, events, rules: { get swapMode() { return swapMode; } } });
 
+// Turn events -> DOM and sound (these move to audio/ and ui/ in steps 1.8 and 1.10)
+events.on(EVENTS.SELECT, () => soundManager.click());
 
+events.on(EVENTS.SWAP_REJECTED, () => soundManager.invalidSwap());
 
-let lastSwappedCubes = { cube1: null, cube2: null };
-
-function trySwap(c1, c2) {
-    if (!replayAnimating) {
-        if (!canSwap(swapMode, c1, c2)) {
-            soundManager.invalidSwap();
-            selectCubeLogic(null);
-            return;
-        }
-    }
-    
-    isProcessing = true;
+events.on(EVENTS.SWAP, ({ c1, c2, interacted, replaying }) => {
     soundManager.swap();
-    comboLevel = 0; comboCubesTotal = 0;
     // Clean up combo display
     if (comboThrob) { comboThrob.cancel(); comboThrob = null; }
     comboBaseScale = 1;
@@ -1203,168 +1176,72 @@ function trySwap(c1, c2) {
     blocksEl.classList.remove('active');
     
     // Record move for replay (before positions swap)
-    if (hasUserInteracted && !replayAnimating) recordMove(c1, c2);
-    
-    board.swap(c1, c2);
-    lastSwappedCubes = { cube1: c1, cube2: c2 };
-    selectCubeLogic(null);
-    setTimeout(() => processMatches(), TIMING.swapToMatch * gameSpeed);
-}
+    if (interacted && !replaying) recordMove(c1, c2);
+});
 
-
-
-
-
-function processMatches() {
-    const matches = board.findMatches();
-    if (matches.length === 0) {
-        isProcessing = false;
-        // Capture teaser state BEFORE updating the record
-        const bestCombo = goalsManager.data.stats.maxCombo;
-        const teaserThreshold = Math.ceil(bestCombo * 0.35);
-        const hitRecord = bestCombo >= 3 && comboLevel >= bestCombo;
-        const newRecord = bestCombo >= 3 && comboLevel > bestCombo;
-        const nearRecord = bestCombo >= 3 && comboLevel >= teaserThreshold && !hitRecord;
-        if (hasUserInteracted && !replayAnimating) goalsManager.updateMaxCombo(comboLevel);
-        if (comboCubesTotal > 0) {
-            const chainScore = comboCubesTotal * comboLevel;
-            score += chainScore; animateScore(score);
-            if (hasUserInteracted && !replayAnimating) {
-                saveLifetimeScore();
-                showChainScoreFlash(comboCubesTotal, comboLevel, chainScore);
-            }
-            comboCubesTotal = 0;
-        }
-        fadeOutBlocksCounter();
-        // Record board state for replay
-        if (hasUserInteracted && !replayAnimating) { recordSnapshot(); saveMoveLog(); }
-        if (comboLevel > 1) {
-            const holdDelay = hitRecord ? 2500 : nearRecord ? 1500 : 750;
-            resetComboDisplay(holdDelay, newRecord);
-        }
-        else {
-            // Non-combo: clear multiplier after brief pause
-            setTimeout(() => {
-                const el = document.getElementById('combo-display');
-                el.querySelector('.combo-multiplier').textContent = '';
-                el.classList.remove('active');
-            }, 750 * gameSpeed);
-        }
-        // Notify animated replay that chain is done
-        if (replayAnimating) onReplayChainComplete();
-        return;
-    }
-    
-    comboLevel++;
-    let cubesCleared = 0;
-    matches.forEach(group => cubesCleared += group.length);
-    comboCubesTotal += cubesCleared;
-    
+events.on(EVENTS.ROUND, ({ comboLevel, cubesCleared, comboCubesTotal, interacted }) => {
     // Update blocks counter with +N popup
-    if (hasUserInteracted) updateBlocksCounter(cubesCleared, comboCubesTotal);
+    if (interacted) updateBlocksCounter(cubesCleared, comboCubesTotal);
     
     if (comboLevel > 1) {
-        if (hasUserInteracted) soundManager.combo(comboLevel);
+        if (interacted) soundManager.combo(comboLevel);
         throbComboDisplay(comboLevel);
     } else {
-        if (hasUserInteracted) soundManager.match();
+        if (interacted) soundManager.match();
     }
-    
-    let cornerCleared = false;
-    let cornerPlanes = new Set();
-    let allPlanes = new Set();
-    let matchedCubes = [];
-    
-    // Phase 1: Highlight all matched cubes
-    matches.forEach((group, gi) => {
-        if (hasUserInteracted && !replayAnimating) goalsManager.recordMatch(group);
-        group.forEach(c => {
-            if (!c.isDying && c.matchPhase === 0) {
-                c.position.copy(c.targetPos); // Snap to final position before removal animation
-                c.matchPhase = 1;
-                allPlanes.add(c.plane);
+});
 
-                // special check for corner cubes — if all 3 are matched, it's a "boxed in" bonus instead of just a triple threat
-                if (c.gridX === -1 && c.gridY === 0 && c.gridZ === 0) cornerPlanes.add(c.plane);
-                if (c.gridX === 0 && c.gridY === -1 && c.gridZ === 0) cornerPlanes.add(c.plane);
-                if (c.gridX === 0 && c.gridY === 0 && c.gridZ === -1) cornerPlanes.add(c.plane);
-                
-                matchedCubes.push(c);
-            }
-        });
-    });
-    cornerCleared = cornerPlanes.size === 3;
-    
-    // Phase 2: After highlight pause, inflate
-    setTimeout(() => {
-        matchedCubes.forEach(c => { c.matchPhase = 2; });
-    }, TIMING.highlight * gameSpeed);
-    
-    // Phase 3: After inflate, pop — particles, sounds, mark dying
-    setTimeout(() => {
-        matches.forEach((group, gi) => {
-            group.forEach((c, ci) => {
-                if (c.matchPhase > 0 && !c.isDying) {
-                    c.isDying = true;
-                    c.matchPhase = 0;
-                    particles.explode(c.position, colorMap[c.colorKey]);
-                    if (hasUserInteracted) soundManager.explode(ci * 30, gi);
-                }
-            });
-        });
-    }, TIMING.pop * gameSpeed);
-    
-    if (cornerCleared) {
-        score += SCORE.boxedIn; animateScore(score);
-        if (hasUserInteracted) { if (!replayAnimating) goalsManager.recordBoxedIn(); soundManager.boxedIn(); }
-        showBonus(`BOXED IN! +${SCORE.boxedIn}`, 'boxed-in');
-    } else if (allPlanes.size === 3) {
-        score += SCORE.tripleThreat; animateScore(score);
-        if (hasUserInteracted) { if (!replayAnimating) goalsManager.recordTripleThreat(); soundManager.combo(3); }
-        showBonus(`TRIPLE THREAT! +${SCORE.tripleThreat}`, 'triple-threat');
+events.on(EVENTS.CUBE_POP, ({ cube, groupIndex, index, interacted }) => {
+    particles.explode(cube.position, colorMap[cube.colorKey]);
+    if (interacted) soundManager.explode(index * 30, groupIndex);
+});
+
+events.on(EVENTS.SCORE, ({ score }) => animateScore(score));
+
+const BONUS_DISPLAY = {
+    boxedIn:      b => [`BOXED IN! +${b.points}`, 'boxed-in', () => soundManager.boxedIn()],
+    tripleThreat: b => [`TRIPLE THREAT! +${b.points}`, 'triple-threat', () => soundManager.combo(3)],
+    smartMove:    b => [`SMART MOVE! +${b.points}`, 'smart-move', () => soundManager.smartMove()],
+    lineClear:    b => [b.count > 1 ? `${b.count}x LINE CLEAR! +${b.points}` : `LINE CLEAR! +${b.points}`, 'line-clear', () => soundManager.lineClear()],
+    panelClear:   () => ['PANEL CLEAR! 💎', 'panel-clear', () => soundManager.lineClear()], // Reuse big sound
+};
+events.on(EVENTS.BONUS, (bonus) => {
+    const [text, type, playSound] = BONUS_DISPLAY[bonus.type](bonus);
+    if (bonus.interacted) playSound();
+    showBonus(text, type);
+});
+
+// Must run before trackProgress's CHAIN_END listener: it reads the best combo before the
+// chain's combo can raise it.
+events.on(EVENTS.CHAIN_END, ({ comboLevel, cubesCleared, points, interacted, replaying }) => {
+    // Capture teaser state BEFORE updating the record
+    const bestCombo = goalsManager.data.stats.maxCombo;
+    const teaserThreshold = Math.ceil(bestCombo * 0.35);
+    const hitRecord = bestCombo >= 3 && comboLevel >= bestCombo;
+    const newRecord = bestCombo >= 3 && comboLevel > bestCombo;
+    const nearRecord = bestCombo >= 3 && comboLevel >= teaserThreshold && !hitRecord;
+    if (cubesCleared > 0 && interacted && !replaying) showChainScoreFlash(cubesCleared, comboLevel, points);
+    fadeOutBlocksCounter();
+    // Record board state for replay
+    if (interacted && !replaying) { recordSnapshot(); saveMoveLog(); }
+    if (comboLevel > 1) {
+        const holdDelay = hitRecord ? 2500 : nearRecord ? 1500 : 750;
+        resetComboDisplay(holdDelay, newRecord);
     }
-    
-    if (comboLevel === 1 && lastSwappedCubes.cube1 && lastSwappedCubes.cube2) {
-        if (lastSwappedCubes.cube1.matchPhase > 0 && lastSwappedCubes.cube2.matchPhase > 0 && hasUserInteracted) {
-            score += SCORE.smartMove; animateScore(score);
-            if (!replayAnimating) goalsManager.recordSmartMove(); soundManager.smartMove();
-            showBonus(`SMART MOVE! +${SCORE.smartMove}`, 'smart-move');
-        }
-        lastSwappedCubes = { cube1: null, cube2: null };
+    else {
+        // Non-combo: clear multiplier after brief pause
+        setTimeout(() => {
+            const el = document.getElementById('combo-display');
+            el.querySelector('.combo-multiplier').textContent = '';
+            el.classList.remove('active');
+        }, 750 * state.gameSpeed);
     }
-    
-    const lineClears = board.detectLineClears();
-    if (lineClears > 0 && hasUserInteracted) {
-        const lineBonus = lineClears * SCORE.perLineClear;
-        score += lineBonus; animateScore(score);
-        if (!replayAnimating) goalsManager.recordLineClears(lineClears); soundManager.lineClear();
-        showBonus(lineClears > 1 ? `${lineClears}x LINE CLEAR! +${lineBonus}` : `LINE CLEAR! +${lineBonus}`, 'line-clear');
-    }
-    
-    // Panel clear: entire 5×5 face wiped in one round
-    if (hasUserInteracted) {
-        ['left', 'right', 'floor'].forEach(face => {
-            const faceTotal = board.cubes.filter(c => c.plane === face).length;
-            const faceMatched = matchedCubes.filter(c => c.plane === face).length;
-            if (faceMatched === faceTotal && faceTotal === GRID_SIZE * GRID_SIZE) {
-                const panelBonus = SCORE.panelClear;
-                score += panelBonus; animateScore(score);
-                if (!replayAnimating) goalsManager.recordPanelClear();
-                soundManager.lineClear(); // Reuse big sound
-                showBonus('PANEL CLEAR! 💎', 'panel-clear');
-            }
-        });
-    }
-    
-    // Wait for highlight + inflate + shrink before cleanup
-    setTimeout(() => {
-        // Remove dead cubes from array
-        board.cubes = board.cubes.filter(c => !c.isDying);
-        board.updateRowArrays();
-        board.applyGravity();
-        setTimeout(() => processMatches(), TIMING.nextRound * gameSpeed);
-    }, TIMING.clear * gameSpeed);
-}
+    // Notify animated replay that chain is done
+    if (replaying) onReplayChainComplete();
+});
+
+// Stats and Collection (after the HUD listeners above; see persistence/track-progress.js)
+trackProgress(events, goalsManager);
 
 
 function animateScore(targetScore) {
@@ -1408,12 +1285,12 @@ function updateBlocksCounter(cubesCleared, total) {
         { transform: 'translate(-50%, 0)', opacity: 1, offset: 0 },
         { transform: 'translate(-50%, -30px)', opacity: 1, offset: 0.5 },
         { transform: 'translate(-50%, -50px)', opacity: 0, offset: 1 }
-    ], { duration: 600 * gameSpeed, easing: 'ease-out', fill: 'forwards' }).onfinish = () => popup.remove();
+    ], { duration: 600 * state.gameSpeed, easing: 'ease-out', fill: 'forwards' }).onfinish = () => popup.remove();
 }
 
 function fadeOutBlocksCounter() {
     const blocksEl = document.getElementById('blocks-counter');
-    setTimeout(() => { blocksEl.classList.remove('active'); }, 800 * gameSpeed);
+    setTimeout(() => { blocksEl.classList.remove('active'); }, 800 * state.gameSpeed);
 }
 
 // Chain-end score flash: "15 × 3 = 45"
@@ -1435,7 +1312,7 @@ function showChainScoreFlash(cubes, combo, total) {
         { opacity: 1, transform: 'translateY(0)', offset: 0.15 },
         { opacity: 1, transform: 'translateY(0)', offset: 0.6 },
         { opacity: 0, transform: 'translateY(-10px)', offset: 1 }
-    ], { duration: 1200 * gameSpeed, easing: 'ease-out', fill: 'forwards' }).onfinish = () => flash.remove();
+    ], { duration: 1200 * state.gameSpeed, easing: 'ease-out', fill: 'forwards' }).onfinish = () => flash.remove();
 }
 
 // Combo HUD throb
@@ -1480,7 +1357,7 @@ function throbComboDisplay(level) {
     multiplierSpan.style.textShadow = `0 0 15px rgb(${r}, 0, ${g}), 0 0 ${15 + level * 5}px rgb(${r}, 0, 0)`;
     
     if (comboThrob) comboThrob.cancel();
-    const throbOpts = { duration: 350 * gameSpeed, easing: 'cubic-bezier(0.175, 0.885, 0.32, 1.275)', fill: 'forwards' };
+    const throbOpts = { duration: 350 * state.gameSpeed, easing: 'cubic-bezier(0.175, 0.885, 0.32, 1.275)', fill: 'forwards' };
     comboThrob = multiplierSpan.animate([
         { transform: `scale(${rest})`, offset: 0 },
         { transform: `scale(${peak})`, offset: 0.3 },
@@ -1501,7 +1378,7 @@ function resetComboDisplay(holdDelay = 0, scaleUp = false) {
         multiplierSpan.animate([
             { transform: 'scale(1)', opacity: 1, offset: 0 },
             { transform: exitScale, opacity: 0, offset: 1 }
-        ], { duration: scaleUp ? 500 * gameSpeed : 300 * gameSpeed, easing: 'ease-out', fill: 'forwards' }).onfinish = () => {
+        ], { duration: scaleUp ? 500 * state.gameSpeed : 300 * state.gameSpeed, easing: 'ease-out', fill: 'forwards' }).onfinish = () => {
             multiplierSpan.textContent = '';
             multiplierSpan.style.color = '';
             multiplierSpan.style.textShadow = '';
@@ -1514,7 +1391,7 @@ function resetComboDisplay(holdDelay = 0, scaleUp = false) {
     };
     
     if (holdDelay > 0) {
-        setTimeout(doExit, holdDelay * gameSpeed);
+        setTimeout(doExit, holdDelay * state.gameSpeed);
     } else {
         doExit();
     }
@@ -1577,12 +1454,12 @@ function showBonus(text, type = '') {
         // Yank off
         { opacity: 0, transform: exitTransform, top: exitTop, offset: 1 }
     ], {
-        duration: 2000 * gameSpeed,
+        duration: 2000 * state.gameSpeed,
         easing: 'ease-in',
         fill: 'forwards'
     });
     
-    setTimeout(() => el.remove(), 2100 * gameSpeed);
+    setTimeout(() => el.remove(), 2100 * state.gameSpeed);
 }
 
 // Input Handling
@@ -1599,8 +1476,8 @@ function isOverlayOpen() {
 }
 
 function handleInput(clientX, clientY) {
-    if (isProcessing || isOverlayOpen() || replayMode) return;
-    hasUserInteracted = true;
+    if (state.isProcessing || isOverlayOpen() || replayMode) return;
+    state.hasUserInteracted = true;
     soundManager.resume();
     
     mouse.x = (clientX / window.innerWidth) * 2 - 1;
@@ -1615,16 +1492,16 @@ function handleInput(clientX, clientY) {
         const clickedCube = cubeRenderer.getCubeFromIntersect(intersects[0]);
         
         if (clickedCube) {
-            if (selectedCube && selectedCube !== clickedCube) {
-                trySwap(selectedCube, clickedCube);
-            } else if (selectedCube === clickedCube) {
-                selectCubeLogic(null);
+            if (state.selectedCube && state.selectedCube !== clickedCube) {
+                turn.trySwap(state.selectedCube, clickedCube);
+            } else if (state.selectedCube === clickedCube) {
+                state.select(null);
             } else {
-                selectCubeLogic(clickedCube);
+                state.select(clickedCube);
             }
         }
     } else {
-        selectCubeLogic(null);
+        state.select(null);
     }
 }
 
@@ -1669,7 +1546,7 @@ function setupButton(id, handler) {
 const toggleSettings = () => {
     const el = document.getElementById('settings-overlay');
     if (el.classList.contains('visible')) { el.classList.remove('visible'); setTimeout(() => el.style.display='none',300); document.getElementById('menu-button').classList.remove('open'); }
-    else { el.style.display='flex'; el.offsetHeight; el.classList.add('visible'); document.getElementById('menu-button').classList.add('open'); selectCubeLogic(null); }
+    else { el.style.display='flex'; el.offsetHeight; el.classList.add('visible'); document.getElementById('menu-button').classList.add('open'); state.select(null); }
     soundManager.click();
 };
 setupButton('menu-button', toggleSettings);
@@ -1833,7 +1710,7 @@ window.addEventListener('keydown', e => {
     }
     if (replayMode) {
         if (e.key === 'ArrowLeft') { e.preventDefault(); replayAutoPlaying = false; updateAutoPlayButton(); replayStep(-1); }
-        if (e.key === 'ArrowRight') { e.preventDefault(); if (!replayAnimating) replayAnimatedStep(); }
+        if (e.key === 'ArrowRight') { e.preventDefault(); if (!state.replayAnimating) replayAnimatedStep(); }
         if (e.key === 'Home') { e.preventDefault(); replayAutoPlaying = false; updateAutoPlayButton(); replayJump(0); }
         if (e.key === 'End') { e.preventDefault(); replayAutoPlaying = false; updateAutoPlayButton(); replayJump(replayData.snapshots.length - 1); }
         if (e.key === ' ') { e.preventDefault(); toggleAutoPlay(); }
@@ -1909,8 +1786,8 @@ function animate() {
 window.addEventListener('resize', () => { renderer.setSize(window.innerWidth, window.innerHeight); fitCameraToBoard(); });
 
 // Goals Panel & Color Panel logic (Simplified for brevity but functional)
-setupButton('settings-goals-btn', () => { selectCubeLogic(null); goalsManager.renderPanel(currentGoalSort); document.getElementById('goals-overlay').classList.add('visible'); document.getElementById('goals-overlay').style.display='flex'; });
-setupButton('settings-replay-btn', () => { selectCubeLogic(null); toggleSettings(); enterReplayMode(); });
+setupButton('settings-goals-btn', () => { state.select(null); goalsManager.renderPanel(currentGoalSort); document.getElementById('goals-overlay').classList.add('visible'); document.getElementById('goals-overlay').style.display='flex'; });
+setupButton('settings-replay-btn', () => { state.select(null); toggleSettings(); enterReplayMode(); });
 document.getElementById('goals-close').onclick = () => document.getElementById('goals-overlay').classList.remove('visible');
 
 // Goals sort buttons
@@ -1927,7 +1804,7 @@ document.querySelectorAll('#goals-sort .sort-btn').forEach(btn => {
         soundManager.click();
     });
 });
-setupButton('settings-colors-btn', () => { selectCubeLogic(null); document.getElementById('colors-overlay').classList.add('visible'); document.getElementById('colors-overlay').style.display='flex'; populateColorsPanel(); });
+setupButton('settings-colors-btn', () => { state.select(null); document.getElementById('colors-overlay').classList.add('visible'); document.getElementById('colors-overlay').style.display='flex'; populateColorsPanel(); });
 document.getElementById('colors-close').onclick = () => document.getElementById('colors-overlay').classList.remove('visible');
 
 // Populate colors logic
@@ -1948,7 +1825,7 @@ document.getElementById('colors-reset').onclick = () => { colorManager.reset(); 
 
 // Effects Panel logic
 setupButton('settings-effects-btn', () => {
-    selectCubeLogic(null);
+    state.select(null);
     refreshEffectsPanel();
     document.getElementById('effects-overlay').style.display = 'flex';
     document.getElementById('effects-overlay').offsetHeight;
@@ -1995,7 +1872,7 @@ setupButton('toggle-game-speed', () => {
     const cycle = { fast: 'normal', normal: 'relaxed', relaxed: 'fast' };
     flairSettings.gameSpeed = cycle[flairSettings.gameSpeed] || 'normal';
     settingsManager.set('flairGameSpeed', flairSettings.gameSpeed);
-    gameSpeed = SPEED_MAP[flairSettings.gameSpeed];
+    state.gameSpeed = SPEED_MAP[flairSettings.gameSpeed];
     refreshEffectsPanel();
     soundManager.click();
 });
@@ -2050,7 +1927,7 @@ document.getElementById('effects-reset').onclick = () => {
     settingsManager.set('flairTextPopups', true);
     settingsManager.set('flairStarfield', true);
     settingsManager.set('flairMatchFlash', true);
-    gameSpeed = 1.0;
+    state.gameSpeed = 1.0;
     starfield.visible = true;
     refreshEffectsPanel();
     soundManager.click();
@@ -2058,7 +1935,7 @@ document.getElementById('effects-reset').onclick = () => {
 
 // Sounds Panel logic
 setupButton('settings-sounds-btn', () => {
-    selectCubeLogic(null);
+    state.select(null);
     populateSoundsPanel();
     document.getElementById('sounds-overlay').style.display = 'flex';
     document.getElementById('sounds-overlay').offsetHeight;
@@ -2130,7 +2007,7 @@ document.getElementById('reset-cancel').onclick = () => {
 };
 document.getElementById('reset-confirm-btn').onclick = () => {
     goalsManager.reset();
-    score = 0; displayedScore = 0;
+    state.score = 0; displayedScore = 0;
     document.getElementById('score').textContent = 'Score: 0';
     goalsManager.renderPanel(currentGoalSort);
     document.getElementById('reset-confirm').classList.remove('visible');
@@ -2140,7 +2017,7 @@ document.getElementById('reset-confirm-btn').onclick = () => {
 // Replay bar controls
 document.getElementById('replay-start').onclick = () => { if (replayMode) { replayAutoPlaying = false; updateAutoPlayButton(); replayJump(0); } };
 document.getElementById('replay-back').onclick = () => { if (replayMode) { replayAutoPlaying = false; updateAutoPlayButton(); replayStep(-1); } };
-document.getElementById('replay-fwd').onclick = () => { if (replayMode && !replayAnimating) replayAnimatedStep(); };
+document.getElementById('replay-fwd').onclick = () => { if (replayMode && !state.replayAnimating) replayAnimatedStep(); };
 document.getElementById('replay-auto').onclick = () => { if (replayMode) toggleAutoPlay(); };
 document.getElementById('replay-end').onclick = () => { if (replayMode) { replayAutoPlaying = false; updateAutoPlayButton(); replayJump(replayData.snapshots.length - 1); } };
 document.getElementById('replay-speed').onclick = () => cyclePlaybackSpeed();
@@ -2153,7 +2030,7 @@ document.getElementById('replay-slider').addEventListener('input', e => {
 });
 
 animate();
-setTimeout(() => { if (!isProcessing) processMatches(); }, TIMING.initialResolve);
+turn.resolveAtLoad();
 
 // ============================================
 // TEST HOOK (dev builds only)
@@ -2165,16 +2042,16 @@ if (import.meta.env.DEV) {
     window.__boxedIn = {
         snapshotBoard: () => board.snapshot(),
         rngState: () => board.rng.getState(),
-        score: () => score,
-        comboLevel: () => comboLevel,
-        isProcessing: () => isProcessing,
-        setGameSpeed: (v) => { gameSpeed = v; },
-        setUserInteracted: (v) => { hasUserInteracted = v; },
+        score: () => state.score,
+        comboLevel: () => state.comboLevel,
+        isProcessing: () => state.isProcessing,
+        setGameSpeed: (v) => { state.gameSpeed = v; },
+        setUserInteracted: (v) => { state.hasUserInteracted = v; },
         progress: () => JSON.parse(JSON.stringify(goalsManager.data)),
         swap(move) {
             const a = findCube(move.c1), b = findCube(move.c2);
             if (!a || !b) throw new Error(`swap: cube not found ${JSON.stringify(move)}`);
-            trySwap(a, b);
+            turn.trySwap(a, b);
         },
     };
 }

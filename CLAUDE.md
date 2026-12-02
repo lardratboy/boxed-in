@@ -74,7 +74,8 @@ src/
     game-state.js          score, combo, selection, isProcessing
     turn.js                swap → match → clear → gravity → repeat (owns the timers)
     replay.js              move log, replay mode, import/export
-  persistence/             storage.js, settings.js, colors.js, progress.js (stats and discovered shapes)
+  persistence/             storage.js, settings.js, colors.js, progress.js (stats and discovered shapes),
+                           track-progress.js (records live play from turn events)
   audio/                   sound-manager.js, sound-defs.js
   render/                  scene.js (renderer, lights, camera fit), cube-renderer.js,
                            particles.js, starfield.js, cube-animation.js (per-frame lerp/scale)
@@ -123,7 +124,7 @@ World position = `grid * 1.1 + 0.5`. Each wall sits at `-0.6` on its fixed axis.
 Commands (run `npx playwright install chromium` once per machine):
 - `npm run dev`: Vite dev server. The game is at `/`; the original is at `/original/boxed-in.html`.
 - `npm test`: Vitest, about 5 s. Covers the core/ unit tests and **headless parity**: every fixture replayed against `core/board.js`
-  (board, RNG state and combo level; score and stats once 1.7 moves the turn flow).
+  through `Board.settle()` and through the real turn flow (board, RNG state, combo level, score, and final shapes and stats).
 - `npm run test:e2e`: Playwright: the smoke test plus parity against the golden fixtures (about 6 min).
   For a quick run use `npx playwright test --grep "s1000-c6|smoke"`. Parity tests `/index.html` by default;
   `PARITY_TARGET=/original/boxed-in.html` re-checks the fixtures against the original. `smoke-game.spec.js` runs
