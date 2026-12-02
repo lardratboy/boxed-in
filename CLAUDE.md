@@ -109,7 +109,7 @@ World position = `grid * 1.1 + 0.5`. Each wall sits at `-0.6` on its fixed axis.
 - three.js is **pinned to 0.128.0** (the same version as the prototype's CDN r128) for all of Phase 1.
 - Vitest runs the unit tests and Playwright runs the parity and smoke tests.
 
-Commands (these exist once step 1.0 is done):
+Commands (run `npx playwright install chromium` once per machine):
 - `npm run dev`: Vite dev server
 - `npm test`: Vitest (core logic and fixture parity)
 - `npm run test:e2e`: Playwright
