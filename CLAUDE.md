@@ -80,8 +80,9 @@ src/
                            game-sounds.js (turn events -> sounds)
   render/                  scene.js (renderer, lights, camera fit), cube-renderer.js,
                            particles.js, starfield.js, cube-animation.js (per-frame lerp/scale)
-  ui/                      hud.js, bonus.js, toast.js, input.js, keyboard.js, debug.js,
+  ui/                      hud.js, bonus.js, toast.js, input.js, keyboard.js, debug.js, dom.js,
                            replay-bar.js, panels/{settings,effects,sounds,colors,collection,reset}.js
+                           (panels/context.js types the context every panel setup takes)
   styles/                  CSS split by UI area, in the original's order so the cascade is unchanged
 tests/
   unit/                    Vitest tests for core/
@@ -131,6 +132,8 @@ Commands (run `npx playwright install chromium` once per machine):
   `PARITY_TARGET=/original/boxed-in.html` re-checks the fixtures against the original. `smoke-game.spec.js` runs
   a boot test and a UI tour (every panel, toggle and replay control) on both pages, and fails on any page error.
   `render-parity.spec.js` requires the refactor to draw the same pixels as the original (deterministic frames, seeded `Math.random`).
+  `ui-parity.spec.js` (about 2 min) plays both pages through the same tour with real mouse, touch and keyboard input (cube clicks, every
+  panel and toggle, the debug bar, replay keys) and requires the same DOM, localStorage, game state, popups, toasts and sound notes.
 - `npm run fixtures:capture`: regenerate `tests/fixtures/original/` from the original (about 3 min).
   The original is frozen, so this should never be needed. `-- --check` re-captures and compares instead of writing.
 - `npm run build`: production bundle in `dist/`

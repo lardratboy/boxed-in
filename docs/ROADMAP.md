@@ -33,7 +33,7 @@ until `legacy.js` is gone.
       and no longer calls the DOM or sound directly.
 - [x] **1.8 `audio/`**: the sound manager and sound definitions, driven by events.
 - [x] **1.9 `render/`**: scene, lights, camera fit, cube renderer, particles, starfield and per-frame cube animation.
-- [ ] **1.10 `ui/`**: HUD, bonus popups, toast, input and raycasting, keyboard, debug bar and every panel.
+- [x] **1.10 `ui/`**: HUD, bonus popups, toast, input and raycasting, keyboard, debug bar and every panel.
 - [ ] **1.11 Replay**: `game/replay.js` and `ui/replay-bar.js`. An exported replay from the original must still import.
 - [ ] **1.12 Remove `legacy.js`.** After this, `main.js` only wires modules together. Pass full parity, run the playtest checklist below, and tag
       `v0.9.0-modular`.
@@ -100,6 +100,10 @@ Candidate work:
   Discovered preview nothing, and the others play only their first note. Confirmed in the browser on both pages in 1.8.
 - **Particles keep the colors from page load.** Particle bursts take their color from `colorMap`, a copy made at startup, while cube
   textures read the live color settings. After the Colors panel changes a color, its particles stay the old color until a reload.
+- **The panels build HTML from saved data.** The Colors, Sounds and Collection panels and the shape toast are built with
+  `innerHTML` templates, kept verbatim in 1.10 for parity. The Colors panel puts the saved color value into an attribute and a
+  `style`, so a hand-edited `boxedIn_colors` entry that is a string rather than a number is injected as markup (self-XSS through
+  localStorage only). In Phase 2, build these rows with `createElement` and `textContent`, and validate saved colors on load.
 - To investigate: changing the color count while a chain is still resolving calls `initBoard()` while
   `processMatches` timers are still pending.
 
@@ -245,3 +249,35 @@ Candidate work:
   - The turn differential test now uses the real `connectSounds`.
   - In the browser, the 20-move sound and popup check matched the original on every move at speeds 1 and 0. Every Sounds panel preview,
     with sound on and with sound off, played the same notes as the original, and the labels, the toggle and the saved setting matched too.
+- 2026-12-02 (1.10): `ui/` holds the DOM side of the game, each piece moved verbatim with its globals passed in:
+  - `hud.js`: score, blocks counter, combo display and chain score flash (`Hud`), driven by turn events through `connectHud`.
+  - `bonus.js`: the bonus popups and their slots (`BonusPopups`, `connectBonuses`). `toast.js`: the new-shape toast queue.
+  - `input.js`: `Picker` (raycast from screen to cube) and `connectInput` (click, right-click, tap).
+    `keyboard.js`: `D` and the replay keys. `debug.js`: the debug bar.
+  - `panels/`: settings, collection, colors, effects, sounds and the reset dialog. Each `setup…Panel(ctx)` takes one shared context
+    (typed in `panels/context.js`). `dom.js` holds the overlay helpers they share.
+
+  The HUD subscribes before progress tracking, as the original read the best combo before recording it.
+- 2026-12-02 (1.10): The rule settings that were loose `let`s in the original (`colorCount`, `activeColorKeys`, `usingNumbers`,
+  `swapMode`, `minMatchSize`) are now one `gameSettings` object. The Settings panel changes it and the board and turn read it live.
+  The replay log still records `colorCount, minMatchSize, swapMode` in that order.
+- 2026-12-02 (1.10): `GoalsManager` is gone. Stats and shapes stay in `persistence/progress.js`, the toast is `ShapeToast` (fed by
+  `progress.onDiscover`), and the Collection panel is `ui/panels/collection.js`.
+- 2026-12-02 (1.10): The panels keep the original's `innerHTML` templates, against the `textContent` convention, so their markup is
+  identical to the original's. Moving them to `textContent` is a Phase 2 Backlog item.
+- 2026-12-02 (1.10): The dev hook gains `cubeScreenPos(ref)`, the on-screen center of a cube, and `selected()`, the selected cube,
+  on both pages, so tests can click cubes with real mouse and touch events and see what the click did.
+- 2026-12-02 (1.10): Evidence of parity: a new permanent e2e test, `tests/e2e/ui-parity.spec.js`. It plays the original and the
+  refactor through the same tour with real input:
+  - six moves by mouse clicks on cubes, then replay from the menu and from the keys (`R`, arrows, Home, End, Escape)
+  - select, deselect, a click off the board, an illegal swap, right-click and touch taps
+  - the debug bar, every Settings toggle through all its values, and the Colors, Effects and Sounds panels
+  - the Collection sorts and the reset dialog
+
+  After each of the roughly 80 steps it requires the same HUD, buttons, overlays, panel contents, localStorage, board, RNG state,
+  score, combo, selection and popups. Over the whole tour it requires the same toasts and sound notes.
+  - Both pages run one after the other with a seeded `Math.random`. Two live games side by side raced each other for frames and
+    recorded a match at different times.
+  - `Date.now` is a clock that the test moves forward one second per step, because the game seeds itself from it.
+  - Planted bugs were each caught at the step where they happen: Home jumping to the end, Reset leaving the old score on screen,
+  the swap-mode cycle reversed, and right-click ignored.
