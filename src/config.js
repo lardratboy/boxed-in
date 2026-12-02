@@ -13,6 +13,12 @@ export const WALL_POS = -0.6;
 /** Grid index, along the gravity axis, where refill cubes appear before sliding in. */
 export const SPAWN_INDEX = GRID_SIZE + 2;
 
+/**
+ * Every cube color, in play order: a game with N colors uses the first N. Also the
+ * order of the Colors panel and of saved colors (localStorage 'boxedIn_colors').
+ */
+export const COLOR_KEYS = ['red', 'green', 'blue', 'yellow', 'magenta', 'orange', 'gray', 'cyan'];
+
 /** Multiplier for every gameplay timer, per the Effects panel's Game Speed setting. */
 export const SPEED_MAP = { fast: 0.6, normal: 1.0, relaxed: 1.6 };
 

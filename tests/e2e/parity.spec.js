@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { readFileSync, readdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { loadFixtures } from '../fixtures/fixtures.js';
 import { loadGame, playMove, prepareGame, readProgress, readState, useOfflineAssets } from './driver.js';
 
 /**
@@ -12,11 +11,7 @@ import { loadGame, playMove, prepareGame, readProgress, readState, useOfflineAss
  * set PARITY_TARGET=/original/boxed-in.html to check that the fixtures still reproduce.
  */
 const TARGET = process.env.PARITY_TARGET ?? '/index.html';
-const FIXTURE_DIR = fileURLToPath(new URL('../fixtures/original/', import.meta.url));
-
-const fixtures = readdirSync(FIXTURE_DIR)
-  .filter((f) => f.endsWith('.json'))
-  .map((f) => JSON.parse(readFileSync(FIXTURE_DIR + f, 'utf8')));
+const fixtures = loadFixtures();
 
 // Each case renders WebGL in software and plays 40 moves: ~10 s alone, slower when
 // workers compete for CPU. The default 30 s timeout is too tight.

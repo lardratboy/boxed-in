@@ -19,7 +19,7 @@ edge, and chain reactions build combos.
    If the user asks for something else, do that instead, and add it to the roadmap if it is more than trivial.
 2. Each step gets its own branch (`refactor/<slug>`, `feat/<slug>` or `fix/<slug>`) and its own PR into `main`.
    `main` must stay playable at every commit.
-3. Before you commit, check that `npm test` and `npm run build` pass. For any change people can see or hear, run the game (`npm run dev`) and check it.
+3. Before you commit, check that `npm run build` and `npm test` pass (run the build first: unit tests never load `src/legacy.js`, so a syntax error there only shows up in the build). For any change people can see or hear, run the game (`npm run dev`) and check it.
 4. Finish a step in the same PR: tick its box in `docs/ROADMAP.md`, and add a line to the
    decision log for any decision the user should know about.
 5. If you find a bug or idea outside the current step, add it to the roadmap Backlog and leave it unfixed for now.
@@ -112,7 +112,8 @@ World position = `grid * 1.1 + 0.5`. Each wall sits at `-0.6` on its fixed axis.
 
 Commands (run `npx playwright install chromium` once per machine):
 - `npm run dev`: Vite dev server. The game is at `/`; the original is at `/original/boxed-in.html`.
-- `npm test`: Vitest (core logic and fixture parity)
+- `npm test`: Vitest, about 5 s. Covers the core/ unit tests and **headless parity**: every fixture replayed against `core/board.js`
+  (board, RNG state and combo level; score and stats once 1.7 moves the turn flow).
 - `npm run test:e2e`: Playwright: the smoke test plus parity against the golden fixtures (about 6 min).
   For a quick run use `npx playwright test --grep "s1000-c6|smoke"`. Parity tests `/index.html` by default;
   `PARITY_TARGET=/original/boxed-in.html` re-checks the fixtures against the original. `smoke-game.spec.js` runs

@@ -21,21 +21,12 @@
  * @typedef {{ colorCount: number, minMatchSize: number, swapMode: 'neumann'|'moore'|'free' }} GameSettings
  */
 import { fileURLToPath } from 'node:url';
+import { encodeBoard } from '../fixtures/fixtures.js';
 
 const THREE_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
 // Byte-identical to the CDN file (sha256 9274bbce…c1ce2, checked in step 1.1).
 const THREE_LOCAL = fileURLToPath(new URL('../../node_modules/three/build/three.min.js', import.meta.url));
 
-/** The game's own letter symbols (colorLetters in the original); '.' = empty cell. */
-export const COLOR_CODES = {
-  red: 'A', green: 'B', blue: 'C', yellow: 'D',
-  magenta: 'E', orange: 'F', gray: 'G', cyan: 'H',
-};
-
-/** @param {(string|null)[]} snapshot */
-export function encodeBoard(snapshot) {
-  return snapshot.map((k) => (k === null ? '.' : COLOR_CODES[k] ?? '?')).join('');
-}
 
 /**
  * Run with no network: three.js from node_modules, fonts and analytics blocked.
