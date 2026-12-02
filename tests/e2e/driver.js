@@ -11,6 +11,8 @@
  *   setGameSpeed(n: number): void
  *   setUserInteracted(v: boolean): void
  *   progress(): object                 goalsManager.data (shapes + stats)
+ *   cubeScreenPos(ref: CubeRef): {x, y} where the live cube at ref is on screen, in CSS px
+ *   selected(): CubeRef|null           the selected cube
  *   swap(move: Move): void             finds both cubes by grid coords, calls trySwap
  *
  * The frozen original has no hook, so installOriginalHook() builds one from its globals
@@ -54,7 +56,7 @@ export async function prepareGame(page, { seed, settings }) {
 export async function installOriginalHook(page) {
   await page.evaluate(() => {
     /* global logicalCubes, snapshotBoard, gameRng, score, comboLevel, isProcessing,
-              gameSpeed, hasUserInteracted, goalsManager, trySwap */
+              gameSpeed, hasUserInteracted, goalsManager, trySwap, camera, THREE, selectedCube */
     if (window.__boxedIn) return;
     const find = (r) => logicalCubes.find((c) => c.plane === r.plane && c.gridX === r.gx
       && c.gridY === r.gy && c.gridZ === r.gz && !c.isDying && c.matchPhase === 0);
@@ -68,6 +70,13 @@ export async function installOriginalHook(page) {
       setGameSpeed: (v) => { gameSpeed = v; },
       setUserInteracted: (v) => { hasUserInteracted = v; },
       progress: () => JSON.parse(JSON.stringify(goalsManager.data)),
+          selected: () => (selectedCube ? { plane: selectedCube.plane, gx: selectedCube.gridX, gy: selectedCube.gridY, gz: selectedCube.gridZ } : null),
+      cubeScreenPos(ref) {
+        const c = find(ref);
+        if (!c) throw new Error(`cubeScreenPos: cube not found ${JSON.stringify(ref)}`);
+        const p = new THREE.Vector3(c.position.x, c.position.y, c.position.z).project(camera);
+        return { x: (p.x + 1) / 2 * window.innerWidth, y: (-p.y + 1) / 2 * window.innerHeight };
+      },
       swap(move) {
         const a = find(move.c1), b = find(move.c2);
         if (!a || !b) throw new Error(`swap: cube not found ${JSON.stringify(move)}`);

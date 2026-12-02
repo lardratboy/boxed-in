@@ -3,7 +3,7 @@
 // is gone; see docs/ROADMAP.md. What remains is the original code, unchanged apart from
 // using the extracted modules, plus the dev-only test hook at the bottom.
 import * as THREE from 'three';
-import { SPEED_MAP, COLOR_LETTERS } from './config.js';
+import { SPEED_MAP } from './config.js';
 import { Board } from './core/board.js';
 import { Emitter, EVENTS } from './game/events.js';
 import { GameState } from './game/game-state.js';
@@ -14,13 +14,25 @@ import { SettingsManager } from './persistence/settings.js';
 import { ColorManager } from './persistence/colors.js';
 import { trackProgress } from './persistence/track-progress.js';
 import { RetroSoundManager } from './audio/sound-manager.js';
-import { SOUND_DEFS } from './audio/sound-defs.js';
 import { connectSounds } from './audio/game-sounds.js';
 import { createStage, fitCameraToBoard } from './render/scene.js';
 import { ParticlePool, connectParticles } from './render/particles.js';
 import { createEnhancedStarfield, rotateStarfield } from './render/starfield.js';
 import { InstancedCubeRenderer } from './render/cube-renderer.js';
 import { CubeAnimator } from './render/cube-animation.js';
+import { isOverlayOpen } from './ui/dom.js';
+import { Hud, connectHud } from './ui/hud.js';
+import { BonusPopups, connectBonuses } from './ui/bonus.js';
+import { ShapeToast } from './ui/toast.js';
+import { Picker, connectInput } from './ui/input.js';
+import { connectKeyboard } from './ui/keyboard.js';
+import { DebugBar } from './ui/debug.js';
+import { setupSettingsPanel } from './ui/panels/settings.js';
+import { setupCollectionPanel } from './ui/panels/collection.js';
+import { setupColorsPanel } from './ui/panels/colors.js';
+import { setupEffectsPanel } from './ui/panels/effects.js';
+import { setupSoundsPanel } from './ui/panels/sounds.js';
+import { setupResetDialog } from './ui/panels/reset.js';
 
 // Sound effects: audio/ (driven by turn events; UI clicks call it directly)
 const soundManager = new RetroSoundManager();
@@ -34,82 +46,11 @@ const events = new Emitter();
 const state = new GameState(events);
 
 // ============================================
-// LOGICAL DATA STRUCTURES
+// PROGRESS (persistence/) + DISCOVERY TOAST (ui/toast.js)
 // ============================================
-
-
-// ============================================
-// GOALS MANAGER
-// ============================================
-
-// Progress data lives in persistence/progress.js; this subclass adds the toast and the
-// Collection panel (they move to ui/ in step 1.10).
-class GoalsManager extends Progress {
-    constructor() {
-        super();
-        this.toastQueue = [];
-        this.isShowingToast = false;
-    }
-
-    onDiscover(key) { this.queueToast(key); }
-
-    queueToast(key) {
-        this.toastQueue.push(key);
-        if (!this.isShowingToast) this.showNextToast();
-    }
-
-    showNextToast() {
-        if (!this.toastQueue.length) { this.isShowingToast = false; return; }
-        this.isShowingToast = true;
-        const key = this.toastQueue.shift();
-        const shape = this.shapes[key];
-        
-        const toast = document.getElementById('goal-toast');
-        toast.querySelector('.toast-icon').textContent = shape.icon;
-        toast.querySelector('.toast-text').innerHTML = `<strong>New!</strong> ${shape.name} discovered`;
-        soundManager.goalDiscovered();
-        toast.classList.add('visible');
-        
-        setTimeout(() => {
-            toast.classList.remove('visible');
-            setTimeout(() => this.showNextToast(), 300);
-        }, 2500);
-    }
-
-    renderPanel(sortBy = 'count') {
-        const list = document.getElementById('goals-list');
-        const stats = document.getElementById('goals-stats');
-        const goals = this.getSortedGoals(sortBy);
-        
-        list.innerHTML = goals.map(g => {
-            const discovered = g.count > 0;
-            const dateStr = g.firstDate ? new Date(g.firstDate).toLocaleDateString() : 'Not yet';
-            return `<div class="goal-item">
-                <span class="goal-icon">${discovered ? g.icon : '❓'}</span>
-                <div class="goal-info">
-                    <div class="goal-name ${discovered ? '' : 'undiscovered'}">${discovered ? g.name : '???'}</div>
-                    <div class="goal-detail">${discovered ? dateStr : 'Keep matching!'}</div>
-                </div>
-                <span class="goal-count ${g.count === 0 ? 'zero' : ''}">${g.count}</span>
-            </div>`;
-        }).join('');
-        
-        const s = this.data.stats;
-        stats.innerHTML = `
-            <div class="stat-item">Lifetime Score: <span>${(s.lifetimeScore || 0).toLocaleString()}</span></div>
-            <div class="stat-item">Cubes Cleared: <span>${s.totalCubesCleared.toLocaleString()}</span></div>
-            <div class="stat-item">Total Matches: <span>${s.totalMatches.toLocaleString()}</span></div>
-            <div class="stat-item">Best Combo: <span>${s.maxCombo}×</span></div>
-            <div class="stat-item">BOXED IN: <span>${s.boxedInBonuses}</span></div>
-            <div class="stat-item">Triple Threats: <span>${s.tripleThreats || 0}</span></div>
-            <div class="stat-item">Smart Moves: <span>${s.smartMoves || 0}</span></div>
-            <div class="stat-item">Line Clears: <span>${s.lineClears || 0}</span></div>
-            <div class="stat-item">Panel Clears: <span>${s.panelClears || 0}</span></div>
-        `;
-    }
-}
-
-const goalsManager = new GoalsManager();
+const goalsManager = new Progress();
+const toast = new ShapeToast({ shapes: goalsManager.shapes, sound: soundManager });
+goalsManager.onDiscover = key => toast.queueToast(key);
 
 // ============================================
 // SETTINGS & EFFECTS (read by the render modules below)
@@ -147,8 +88,8 @@ setTimeout(fitCamera, 0);
 // ============================================
 // The board reads these settings live (they change from the Settings panel).
 const board = new Board({
-    get colorKeys() { return activeColorKeys; },
-    get minMatchSize() { return minMatchSize; },
+    get colorKeys() { return gameSettings.activeColorKeys; },
+    get minMatchSize() { return gameSettings.minMatchSize; },
 });
 
 
@@ -158,13 +99,20 @@ const colorManager = new ColorManager();
 const colorMap = colorManager.getColorMap();
 const allColorKeys = Object.keys(colorMap);
 
-// Initialize from saved settings
-let colorCount = settingsManager.get('colorCount');
-let activeColorKeys = allColorKeys.slice(0, colorCount);
+// Initialize from saved settings. The Settings panel (ui/panels/settings.js) changes these;
+// the board, the turn and the renderer read them live.
+const gameSettings = {
+    colorCount: settingsManager.get('colorCount'),
+    activeColorKeys: null,
+    usingNumbers: settingsManager.get('usingNumbers'),
+    swapMode: settingsManager.get('swapMode'),
+    minMatchSize: settingsManager.get('minMatchSize'),
+};
+gameSettings.activeColorKeys = allColorKeys.slice(0, gameSettings.colorCount);
 
 // Cubes (render/cube-renderer.js): reads the colors in play and their hex live
 const cubeRenderer = new InstancedCubeRenderer(scene, {
-    colorKeys: () => activeColorKeys,
+    colorKeys: () => gameSettings.activeColorKeys,
     getColor: key => colorManager.getColor(key),
     effects: flairSettings,
 });
@@ -172,12 +120,8 @@ const cubeRenderer = new InstancedCubeRenderer(scene, {
 // ============================================
 // GAME LOGIC
 // ============================================
-let usingNumbers = settingsManager.get('usingNumbers');
-let swapMode = settingsManager.get('swapMode');
-let minMatchSize = settingsManager.get('minMatchSize');
 state.score = goalsManager.data.stats.lifetimeScore || 0;
-let displayedScore = state.score;
-let scoreAnimationId = null;
+const hud = new Hud({ state, effects: flairSettings, progress: goalsManager });
 
 // Apply gameSpeed from flair setting
 state.gameSpeed = SPEED_MAP[flairSettings.gameSpeed] || 1.0;
@@ -189,7 +133,7 @@ starfield.visible = flairSettings.starfield;
 soundManager.loadSettings(key => settingsManager.get(key));
 
 // Update textures to match saved symbol setting
-cubeRenderer.updateTextures(usingNumbers);
+cubeRenderer.updateTextures(gameSettings.usingNumbers);
 
 // ============================================
 // SEEDED PRNG (Replay System — Phase 1)
@@ -216,7 +160,7 @@ const moveLog = {
 
 function initMoveLog() {
     moveLog.seed = gameSeed;
-    moveLog.settings = { colorCount, minMatchSize, swapMode };
+    moveLog.settings = { colorCount: gameSettings.colorCount, minMatchSize: gameSettings.minMatchSize, swapMode: gameSettings.swapMode };
     moveLog.moves = [];
     moveLog.snapshots = [board.snapshot()];
     moveLog.scores = [state.score];
@@ -298,8 +242,7 @@ function exitReplayMode() {
         liveStateSnapshot = null;
     }
     state.score = liveScore;
-    displayedScore = liveScore;
-    document.getElementById('score').textContent = `Score: ${state.score.toLocaleString()}`;
+    hud.setScore(state.score);
     
     document.getElementById('replay-bar').classList.remove('active');
     document.getElementById('replay-move-indicator').classList.remove('active');
@@ -318,8 +261,7 @@ function playFromHere() {
     
     // Set score to historical value at this point
     state.score = replayData.scores[replayIndex] || 0;
-    displayedScore = state.score;
-    document.getElementById('score').textContent = `Score: ${state.score.toLocaleString()}`;
+    hud.setScore(state.score);
     
     // Truncate moveLog to this fork point — new moves append from here
     moveLog.seed = replayData.seed;
@@ -353,7 +295,7 @@ function replayJump(index) {
     // Show historical score
     if (replayData.scores[replayIndex] !== undefined) {
         const histScore = replayData.scores[replayIndex];
-        document.getElementById('score').textContent = `Score: ${histScore.toLocaleString()}`;
+        hud.renderScore(histScore);
     }
 }
 
@@ -467,8 +409,7 @@ function onReplayChainComplete() {
     // Snap score to historical value
     if (replayData && replayData.scores[replayIndex] !== undefined) {
         state.score = replayData.scores[replayIndex];
-        displayedScore = state.score;
-        document.getElementById('score').textContent = `Score: ${state.score.toLocaleString()}`;
+        hud.setScore(state.score);
     }
     
     updateReplayDisplay();
@@ -580,82 +521,25 @@ function initBoard() {
 }
 
 initBoard();
-document.getElementById('score').textContent = `Score: ${state.score.toLocaleString()}`;
+hud.renderScore(state.score);
 
 // Turn flow (game/turn.js). The swap mode is read live, as the Settings panel changes it.
-const turn = new Turn({ board, state, events, rules: { get swapMode() { return swapMode; } } });
+const turn = new Turn({ board, state, events, rules: gameSettings });
 
-// Turn events -> sound (audio/), particles (render/), then DOM (these listeners move to ui/ in 1.10)
+// Turn events -> sound (audio/), particles (render/), HUD and popups (ui/)
 connectSounds(events, soundManager);
+connectParticles(events, particles, key => colorMap[key]);
+connectHud(events, hud);
+connectBonuses(events, new BonusPopups({ state, effects: flairSettings }));
 
+// Replay log (moves to game/replay.js in 1.11)
 events.on(EVENTS.SWAP, ({ c1, c2, interacted, replaying }) => {
-    // Clean up combo display
-    if (comboThrob) { comboThrob.cancel(); comboThrob = null; }
-    comboBaseScale = 1;
-    const comboEl = document.getElementById('combo-display');
-    const multiplierSpan = comboEl.querySelector('.combo-multiplier');
-    multiplierSpan.textContent = '';
-    multiplierSpan.style.color = '';
-    multiplierSpan.style.textShadow = '';
-    multiplierSpan.getAnimations().forEach(a => a.cancel());
-    comboEl.classList.remove('active');
-    // Clean up teaser
-    const teaserEl = document.getElementById('combo-teaser');
-    teaserEl.textContent = '';
-    teaserEl.classList.remove('active');
-    // Reset blocks counter
-    const blocksEl = document.getElementById('blocks-counter');
-    blocksEl.textContent = '🟦 0';
-    blocksEl.classList.remove('active');
-    
     // Record move for replay (before positions swap)
     if (interacted && !replaying) recordMove(c1, c2);
 });
-
-events.on(EVENTS.ROUND, ({ comboLevel, cubesCleared, comboCubesTotal, interacted }) => {
-    // Update blocks counter with +N popup
-    if (interacted) updateBlocksCounter(cubesCleared, comboCubesTotal);
-    if (comboLevel > 1) throbComboDisplay(comboLevel);
-});
-
-connectParticles(events, particles, key => colorMap[key]);
-
-events.on(EVENTS.SCORE, ({ score }) => animateScore(score));
-
-const BONUS_DISPLAY = {
-    boxedIn:      b => [`BOXED IN! +${b.points}`, 'boxed-in'],
-    tripleThreat: b => [`TRIPLE THREAT! +${b.points}`, 'triple-threat'],
-    smartMove:    b => [`SMART MOVE! +${b.points}`, 'smart-move'],
-    lineClear:    b => [b.count > 1 ? `${b.count}x LINE CLEAR! +${b.points}` : `LINE CLEAR! +${b.points}`, 'line-clear'],
-    panelClear:   () => ['PANEL CLEAR! 💎', 'panel-clear'],
-};
-events.on(EVENTS.BONUS, (bonus) => showBonus(...BONUS_DISPLAY[bonus.type](bonus)));
-
-// Must run before trackProgress's CHAIN_END listener: it reads the best combo before the
-// chain's combo can raise it.
-events.on(EVENTS.CHAIN_END, ({ comboLevel, cubesCleared, points, interacted, replaying }) => {
-    // Capture teaser state BEFORE updating the record
-    const bestCombo = goalsManager.data.stats.maxCombo;
-    const teaserThreshold = Math.ceil(bestCombo * 0.35);
-    const hitRecord = bestCombo >= 3 && comboLevel >= bestCombo;
-    const newRecord = bestCombo >= 3 && comboLevel > bestCombo;
-    const nearRecord = bestCombo >= 3 && comboLevel >= teaserThreshold && !hitRecord;
-    if (cubesCleared > 0 && interacted && !replaying) showChainScoreFlash(cubesCleared, comboLevel, points);
-    fadeOutBlocksCounter();
+events.on(EVENTS.CHAIN_END, ({ interacted, replaying }) => {
     // Record board state for replay
     if (interacted && !replaying) { recordSnapshot(); saveMoveLog(); }
-    if (comboLevel > 1) {
-        const holdDelay = hitRecord ? 2500 : nearRecord ? 1500 : 750;
-        resetComboDisplay(holdDelay, newRecord);
-    }
-    else {
-        // Non-combo: clear multiplier after brief pause
-        setTimeout(() => {
-            const el = document.getElementById('combo-display');
-            el.querySelector('.combo-multiplier').textContent = '';
-            el.classList.remove('active');
-        }, 750 * state.gameSpeed);
-    }
     // Notify animated replay that chain is done
     if (replaying) onReplayChainComplete();
 });
@@ -664,482 +548,42 @@ events.on(EVENTS.CHAIN_END, ({ comboLevel, cubesCleared, points, interacted, rep
 trackProgress(events, goalsManager);
 
 
-function animateScore(targetScore) {
-    if (scoreAnimationId) cancelAnimationFrame(scoreAnimationId);
-    const startScore = displayedScore;
-    const startTime = performance.now();
-    const duration = 1500;
-    const scoreEl = document.getElementById('score');
-    
-    function update(currentTime) {
-        const elapsed = currentTime - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        const eased = 1 - Math.pow(1 - progress, 3);
-        displayedScore = Math.round(startScore + (targetScore - startScore) * eased);
-        scoreEl.textContent = `Score: ${displayedScore.toLocaleString()}`;
-        if (progress < 1) scoreAnimationId = requestAnimationFrame(update);
-        else { displayedScore = targetScore; scoreEl.textContent = `Score: ${targetScore.toLocaleString()}`; scoreAnimationId = null; }
-    }
-    scoreAnimationId = requestAnimationFrame(update);
-}
-
-// Blocks counter update and +N popup
-function updateBlocksCounter(cubesCleared, total) {
-    const blocksEl = document.getElementById('blocks-counter');
-    blocksEl.textContent = `🟦 ${total}`;
-    blocksEl.classList.add('active');
-    
-    // +N popup floats up from blocks counter
-    if (!flairSettings.textPopups) return;
-    const popup = document.createElement('div');
-    popup.className = 'blocks-popup';
-    popup.textContent = `+${cubesCleared}`;
-    
-    // Position near the blocks counter
-    const rect = blocksEl.getBoundingClientRect();
-    popup.style.left = (rect.left + rect.width / 2) + 'px';
-    popup.style.top = rect.top + 'px';
-    document.body.appendChild(popup);
-    
-    popup.animate([
-        { transform: 'translate(-50%, 0)', opacity: 1, offset: 0 },
-        { transform: 'translate(-50%, -30px)', opacity: 1, offset: 0.5 },
-        { transform: 'translate(-50%, -50px)', opacity: 0, offset: 1 }
-    ], { duration: 600 * state.gameSpeed, easing: 'ease-out', fill: 'forwards' }).onfinish = () => popup.remove();
-}
-
-function fadeOutBlocksCounter() {
-    const blocksEl = document.getElementById('blocks-counter');
-    setTimeout(() => { blocksEl.classList.remove('active'); }, 800 * state.gameSpeed);
-}
-
-// Chain-end score flash: "15 × 3 = 45"
-function showChainScoreFlash(cubes, combo, total) {
-    if (!flairSettings.textPopups) return;
-    if (combo <= 1 && cubes < 5) return; // Skip trivial single matches
-    const flash = document.createElement('div');
-    flash.className = 'chain-score-flash';
-    if (combo > 1) {
-        flash.textContent = `${cubes} × ${combo} = ${total}`;
-    } else {
-        flash.textContent = `+${total}`;
-    }
-    const uiLayer = document.getElementById('ui-layer');
-    uiLayer.appendChild(flash);
-    
-    flash.animate([
-        { opacity: 0, transform: 'translateY(0)', offset: 0 },
-        { opacity: 1, transform: 'translateY(0)', offset: 0.15 },
-        { opacity: 1, transform: 'translateY(0)', offset: 0.6 },
-        { opacity: 0, transform: 'translateY(-10px)', offset: 1 }
-    ], { duration: 1200 * state.gameSpeed, easing: 'ease-out', fill: 'forwards' }).onfinish = () => flash.remove();
-}
-
-// Combo HUD throb
-let comboThrob = null;
-let comboBaseScale = 1;
-
-function throbComboDisplay(level) {
-    const el = document.getElementById('combo-display');
-    const multiplierSpan = el.querySelector('.combo-multiplier');
-    const teaserEl = document.getElementById('combo-teaser');
-    
-    // Update multiplier text
-    multiplierSpan.textContent = `×${level}`;
-    el.classList.add('active');
-    
-    // Combo teaser: show proximity to best combo in subscript
-    const bestCombo = goalsManager.data.stats.maxCombo;
-    const teaserThreshold = Math.ceil(bestCombo * 0.35);
-    if (bestCombo >= 3 && level > bestCombo) {
-        teaserEl.textContent = `new record +${level - bestCombo}`;
-        teaserEl.classList.add('active');
-    } else if (bestCombo >= 3 && level === bestCombo) {
-        teaserEl.textContent = 'nice';
-        teaserEl.classList.add('active');
-    } else if (bestCombo >= 3 && level >= teaserThreshold) {
-        teaserEl.textContent = `current highest ×${bestCombo}`;
-        teaserEl.classList.add('active');
-    } else {
-        teaserEl.textContent = '';
-        teaserEl.classList.remove('active');
-    }
-    
-    // Throb only the multiplier span
-    comboBaseScale = 1 + (level - 2) * 0.08;
-    const rest = Math.min(comboBaseScale, 1.6);
-    const peak = rest + 0.25 + level * 0.05;
-    
-    // Color intensifies on multiplier
-    const r = Math.min(255, 200 + level * 20);
-    const g = Math.max(0, 60 - level * 12);
-    multiplierSpan.style.color = `rgb(${r}, ${g}, ${Math.round(g * 1.5)})`;
-    multiplierSpan.style.textShadow = `0 0 15px rgb(${r}, 0, ${g}), 0 0 ${15 + level * 5}px rgb(${r}, 0, 0)`;
-    
-    if (comboThrob) comboThrob.cancel();
-    const throbOpts = { duration: 350 * state.gameSpeed, easing: 'cubic-bezier(0.175, 0.885, 0.32, 1.275)', fill: 'forwards' };
-    comboThrob = multiplierSpan.animate([
-        { transform: `scale(${rest})`, offset: 0 },
-        { transform: `scale(${peak})`, offset: 0.3 },
-        { transform: `scale(${rest * 0.9})`, offset: 0.6 },
-        { transform: `scale(${rest})`, offset: 1 }
-    ], throbOpts);
-}
-
-function resetComboDisplay(holdDelay = 0, scaleUp = false) {
-    const el = document.getElementById('combo-display');
-    const multiplierSpan = el.querySelector('.combo-multiplier');
-    const teaserEl = document.getElementById('combo-teaser');
-    if (comboThrob) { comboThrob.cancel(); comboThrob = null; }
-    comboBaseScale = 1;
-    
-    const doExit = () => {
-        const exitScale = scaleUp ? 'scale(2.5)' : 'scale(0.5)';
-        multiplierSpan.animate([
-            { transform: 'scale(1)', opacity: 1, offset: 0 },
-            { transform: exitScale, opacity: 0, offset: 1 }
-        ], { duration: scaleUp ? 500 * state.gameSpeed : 300 * state.gameSpeed, easing: 'ease-out', fill: 'forwards' }).onfinish = () => {
-            multiplierSpan.textContent = '';
-            multiplierSpan.style.color = '';
-            multiplierSpan.style.textShadow = '';
-            multiplierSpan.getAnimations().forEach(a => a.cancel());
-            el.classList.remove('active');
-        };
-        // Fade out teaser
-        teaserEl.classList.remove('active');
-        setTimeout(() => { teaserEl.textContent = ''; }, 300);
-    };
-    
-    if (holdDelay > 0) {
-        setTimeout(doExit, holdDelay * state.gameSpeed);
-    } else {
-        doExit();
-    }
-}
-
-let bonusSlot = 0;
-const BONUS_SLOTS = 8;
-const BONUS_SLOT_OFFSET = 6; // vh per slot
-let exitDirection = 0; // 0=left, 1=right, 2=up
-
-function showBonus(text, type = '') {
-    if (!flairSettings.textPopups) return;
-    const el = document.createElement('div');
-    el.className = `bonus-message ${type}`;
-    el.textContent = text;
-    
-    // Random tilt ±10 degrees
-    const tilt = (Math.random() * 20 - 10).toFixed(1);
-    // Stagger vertical start so simultaneous messages don't overlap
-    const slot = bonusSlot;
-    bonusSlot = (bonusSlot + 1) % BONUS_SLOTS;
-    const startTop = 32 + slot * BONUS_SLOT_OFFSET;
-    
-    // Cycle exit: left → right → up
-    const dir = exitDirection;
-    exitDirection = (exitDirection + 1) % 3;
-    
-    el.style.top = startTop + 'vh';
-    
-    document.getElementById('bonus-container').appendChild(el);
-    
-    // Build exit keyframe based on direction
-    const rot = `rotate(${tilt}deg)`;
-    let exitTransform, exitTop;
-    if (dir === 0) {
-        // Stage left — pure horizontal
-        const exitTilt = (parseFloat(tilt) - 20).toFixed(1);
-        exitTransform = `translateX(-200%) scale(0.6) rotate(${exitTilt}deg)`;
-        exitTop = startTop + 'vh';
-    } else if (dir === 1) {
-        // Stage right — pure horizontal
-        const exitTilt = (parseFloat(tilt) + 20).toFixed(1);
-        exitTransform = `translateX(100%) scale(0.6) rotate(${exitTilt}deg)`;
-        exitTop = startTop + 'vh';
-    } else {
-        // Up — pure vertical
-        exitTransform = `translateX(-50%) scale(0.5) ${rot}`;
-        exitTop = (startTop - 30) + 'vh';
-    }
-    
-    el.animate([
-        // Pop in
-        { opacity: 0, transform: `translateX(-50%) scale(0.3) ${rot}`, offset: 0 },
-        { opacity: 1, transform: `translateX(-50%) scale(1.2) ${rot}`, offset: 0.08 },
-        { opacity: 1, transform: `translateX(-50%) scale(1) ${rot}`, offset: 0.15 },
-        // Hold — the confident pause
-        { opacity: 1, transform: `translateX(-50%) scale(1) ${rot}`, top: startTop + 'vh', offset: 0.6 },
-        // Hesitation
-        { opacity: 0.8, transform: `translateX(-50%) scale(0.95) ${rot}`, top: startTop + 'vh', offset: 0.72 },
-        // Yank off
-        { opacity: 0, transform: exitTransform, top: exitTop, offset: 1 }
-    ], {
-        duration: 2000 * state.gameSpeed,
-        easing: 'ease-in',
-        fill: 'forwards'
-    });
-    
-    setTimeout(() => el.remove(), 2100 * state.gameSpeed);
-}
-
-// Input Handling
-const raycaster = new THREE.Raycaster();
-const mouse = new THREE.Vector2();
-
-function isOverlayOpen() {
-    return document.getElementById('settings-overlay').classList.contains('visible') ||
-           document.getElementById('goals-overlay').classList.contains('visible') ||
-           document.getElementById('colors-overlay').classList.contains('visible') ||
-           document.getElementById('effects-overlay').classList.contains('visible') ||
-           document.getElementById('sounds-overlay').classList.contains('visible') ||
-           document.getElementById('reset-confirm').classList.contains('visible');
-}
-
-function handleInput(clientX, clientY) {
-    if (state.isProcessing || isOverlayOpen() || replayMode) return;
-    state.hasUserInteracted = true;
-    soundManager.resume();
-    
-    mouse.x = (clientX / window.innerWidth) * 2 - 1;
-    mouse.y = -(clientY / window.innerHeight) * 2 + 1;
-    raycaster.setFromCamera(mouse, camera);
-    
-    // Raycast against InstancedMeshes
-    const intersects = raycaster.intersectObjects(cubeRenderer.getInteractableMeshes());
-    
-    if (intersects.length > 0) {
-        // Get the LogicalCube from the instance mapping
-        const clickedCube = cubeRenderer.getCubeFromIntersect(intersects[0]);
-        
-        if (clickedCube) {
-            if (state.selectedCube && state.selectedCube !== clickedCube) {
-                turn.trySwap(state.selectedCube, clickedCube);
-            } else if (state.selectedCube === clickedCube) {
-                state.select(null);
-            } else {
-                state.select(clickedCube);
-            }
-        }
-    } else {
-        state.select(null);
-    }
-}
-
-// Tap/Click logic
-let lastTouchTime = 0, touchStartPos = null;
-window.addEventListener('contextmenu', e => e.preventDefault());
-window.addEventListener('click', e => {
-    if (Date.now() - lastTouchTime < 500) return;
-    handleInput(e.clientX, e.clientY);
+// ============================================
+// UI (ui/)
+// ============================================
+const picker = new Picker(camera, cubeRenderer);
+connectInput({
+    canvas: renderer.domElement, picker, state, turn, sound: soundManager,
+    isBlocked: () => isOverlayOpen() || replayMode,
 });
-window.addEventListener('mousedown', e => {
-    if (e.button === 2) {
-        if (Date.now() - lastTouchTime < 500) return;
-        handleInput(e.clientX, e.clientY);
-    }
-});
-renderer.domElement.addEventListener('touchstart', e => {
-    if (e.target.closest('#settings-overlay') || e.target.closest('#goals-overlay')) return;
-    e.preventDefault();
-    lastTouchTime = Date.now();
-    touchStartPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-}, { passive: false });
-renderer.domElement.addEventListener('touchend', e => {
-    if (!touchStartPos) return;
-    e.preventDefault();
-    lastTouchTime = Date.now();
-    const t = e.changedTouches[0];
-    const dist = Math.sqrt(Math.pow(t.clientX - touchStartPos.x, 2) + Math.pow(t.clientY - touchStartPos.y, 2));
-    if (dist <= 15) handleInput(t.clientX, t.clientY);
-    touchStartPos = null;
-}, { passive: false });
 
-// UI Setup
-function setupButton(id, handler) {
-    const btn = document.getElementById(id);
-    if (!btn) return;
-    btn.addEventListener('click', e => { e.stopPropagation(); handler(e); });
-    btn.addEventListener('touchend', e => { e.preventDefault(); e.stopPropagation(); handler(e); });
-}
-
-// Panel Toggles
-const toggleSettings = () => {
-    const el = document.getElementById('settings-overlay');
-    if (el.classList.contains('visible')) { el.classList.remove('visible'); setTimeout(() => el.style.display='none',300); document.getElementById('menu-button').classList.remove('open'); }
-    else { el.style.display='flex'; el.offsetHeight; el.classList.add('visible'); document.getElementById('menu-button').classList.add('open'); state.select(null); }
-    soundManager.click();
+/** @type {import('./ui/panels/context.js').UiContext} */
+const ui = {
+    state, sound: soundManager, settings: settingsManager, colors: colorManager, progress: goalsManager,
+    effects: flairSettings, gameSettings, allColorKeys, cubeRenderer, starfield, hud,
+    resetBoard: initBoard, enterReplayMode,
 };
-setupButton('menu-button', toggleSettings);
-document.getElementById('settings-overlay').onclick = e => { if (e.target.id === 'settings-overlay') toggleSettings(); };
+setupSettingsPanel(ui);
+const collection = setupCollectionPanel(ui);
+setupColorsPanel(ui);
+setupEffectsPanel(ui);
+setupSoundsPanel(ui);
+setupResetDialog(ui, collection);
 
-setupButton('toggle-symbols', () => {
-    usingNumbers = !usingNumbers;
-    settingsManager.set('usingNumbers', usingNumbers);
-    document.getElementById('toggle-symbols').textContent = usingNumbers ? 'Numbers' : 'Letters';
-    cubeRenderer.updateTextures(usingNumbers);
-    soundManager.click();
-});
-
-setupButton('toggle-swap-mode', () => {
-    if (swapMode === 'neumann') swapMode = 'moore'; else if (swapMode === 'moore') swapMode = 'free'; else swapMode = 'neumann';
-    settingsManager.set('swapMode', swapMode);
-    const btn = document.getElementById('toggle-swap-mode');
-    btn.className = 'settings-button';
-    if (swapMode === 'free') { btn.textContent = 'Free'; btn.classList.add('free-mode'); }
-    else if (swapMode === 'moore') { btn.textContent = '8-Neighbor'; btn.classList.add('moore-mode'); }
-    else { btn.textContent = '4-Neighbor'; }
-    soundManager.click();
-});
-
-setupButton('toggle-match-mode', () => {
-    minMatchSize = minMatchSize === 3 ? 4 : minMatchSize === 4 ? 5 : 3;
-    settingsManager.set('minMatchSize', minMatchSize);
-    const btn = document.getElementById('toggle-match-mode');
-    btn.textContent = `Match ${minMatchSize}+`;
-    btn.classList.remove('match-4', 'match-5');
-    if (minMatchSize === 4) btn.classList.add('match-4');
-    if (minMatchSize === 5) btn.classList.add('match-5');
-    soundManager.click();
-});
-
-setupButton('toggle-colors', () => {
-    colorCount = colorCount === 5 ? 6 : colorCount === 6 ? 7 : colorCount === 7 ? 8 : 5;
-    settingsManager.set('colorCount', colorCount);
-    activeColorKeys = allColorKeys.slice(0, colorCount);
-    document.getElementById('toggle-colors').textContent = `${colorCount} Colors`;
-    cubeRenderer.updateTextures(usingNumbers);
-    initBoard(); // Reset board on color change
-    soundManager.click();
-});
-
-setupButton('toggle-flair', () => {
-    flairSettings.spinningCubes = !flairSettings.spinningCubes;
-    settingsManager.set('flairSpinningCubes', flairSettings.spinningCubes);
-    const btn = document.getElementById('toggle-flair');
-    btn.textContent = flairSettings.spinningCubes ? '✨ On' : 'Off';
-    btn.classList.toggle('disabled', !flairSettings.spinningCubes);
-    soundManager.click();
-});
-
-setupButton('toggle-sound', () => {
-    const enabled = !soundManager.isEnabled();
-    soundManager.setEnabled(enabled);
-    settingsManager.set('soundEnabled', enabled);
-    const btn = document.getElementById('toggle-sound');
-    btn.textContent = enabled ? '🔊 On' : '🔇 Off';
-    btn.classList.toggle('muted', !enabled);
-    if (enabled) soundManager.click();
-});
-
-// ============================================
-// INITIALIZE UI FROM SAVED SETTINGS
-// ============================================
-(function initializeUIFromSettings() {
-    // Symbols button
-    document.getElementById('toggle-symbols').textContent = usingNumbers ? 'Numbers' : 'Letters';
-    
-    // Swap mode button
-    const swapBtn = document.getElementById('toggle-swap-mode');
-    swapBtn.className = 'settings-button';
-    if (swapMode === 'free') { swapBtn.textContent = 'Free'; swapBtn.classList.add('free-mode'); }
-    else if (swapMode === 'moore') { swapBtn.textContent = '8-Neighbor'; swapBtn.classList.add('moore-mode'); }
-    else { swapBtn.textContent = '4-Neighbor'; }
-    
-    // Match mode button
-    const matchBtn = document.getElementById('toggle-match-mode');
-    matchBtn.textContent = `Match ${minMatchSize}+`;
-    matchBtn.classList.remove('match-4', 'match-5');
-    if (minMatchSize === 4) matchBtn.classList.add('match-4');
-    if (minMatchSize === 5) matchBtn.classList.add('match-5');
-    
-    // Color count button
-    document.getElementById('toggle-colors').textContent = `${colorCount} Colors`;
-    
-    // Flair button (controls spinning cubes from main settings)
-    const flairBtn = document.getElementById('toggle-flair');
-    flairBtn.textContent = flairSettings.spinningCubes ? '✨ On' : 'Off';
-    flairBtn.classList.toggle('disabled', !flairSettings.spinningCubes);
-    
-    // Sound button
-    const soundBtn = document.getElementById('toggle-sound');
-    const soundEnabled = soundManager.isEnabled();
-    soundBtn.textContent = soundEnabled ? '🔊 On' : '🔇 Off';
-    soundBtn.classList.toggle('muted', !soundEnabled);
-})();
-
-// ============================================
-// DEBUG SYSTEM
-// ============================================
-const debug = {
-    enabled: false,
-    bar: document.getElementById('debug-bar'),
-    hoveredCube: null,
-    
-    toggle() {
-        this.enabled = !this.enabled;
-        this.bar.classList.toggle('active', this.enabled);
-        if (!this.enabled) {
-            this.bar.innerHTML = '';
-            this.hoveredCube = null;
-        }
+const debug = new DebugBar(document.getElementById('debug-bar'), picker);
+debug.connect();
+connectKeyboard({
+    debug,
+    replay: {
+        isActive: () => replayMode,
+        toggle: () => { if (replayMode) exitReplayMode(); else enterReplayMode(); },
+        stepBack: () => { replayAutoPlaying = false; updateAutoPlayButton(); replayStep(-1); },
+        stepForward: () => { if (!state.replayAnimating) replayAnimatedStep(); },
+        toStart: () => { replayAutoPlaying = false; updateAutoPlayButton(); replayJump(0); },
+        toEnd: () => { replayAutoPlaying = false; updateAutoPlayButton(); replayJump(replayData.snapshots.length - 1); },
+        toggleAutoPlay,
+        exit: exitReplayMode,
     },
-    
-    updateFromMouse(clientX, clientY) {
-        if (!this.enabled) return;
-        const mx = (clientX / window.innerWidth) * 2 - 1;
-        const my = -(clientY / window.innerHeight) * 2 + 1;
-        raycaster.setFromCamera(new THREE.Vector2(mx, my), camera);
-        const intersects = raycaster.intersectObjects(cubeRenderer.getInteractableMeshes());
-        if (intersects.length > 0) {
-            const cube = cubeRenderer.getCubeFromIntersect(intersects[0]);
-            this.hoveredCube = cube || null;
-        } else {
-            this.hoveredCube = null;
-        }
-        this.render();
-    },
-    
-    render() {
-        if (!this.enabled) return;
-        const c = this.hoveredCube;
-        if (!c) {
-            this.bar.innerHTML = '<span class="debug-label">No cube under cursor</span>';
-            return;
-        }
-        const s = (label, val) => `<span class="debug-label">${label}:</span><span class="debug-value">${val}</span>`;
-        const sep = '<span class="debug-sep">|</span>';
-        this.bar.innerHTML = [
-            s('plane', c.plane),
-            s('grid', `${c.gridX},${c.gridY},${c.gridZ}`),
-            s('color', c.colorKey),
-            s('pos', `${c.position.x.toFixed(2)},${c.position.y.toFixed(2)},${c.position.z.toFixed(2)}`),
-            s('scale', c.scale.toFixed(2)),
-            s('sel', c.isSelected),
-            s('dying', c.isDying),
-            s('mPhase', c.matchPhase)
-        ].join(sep);
-    }
-};
-
-window.addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-    if (e.key === 'd' || e.key === 'D') debug.toggle();
-    if (e.key === 'r' || e.key === 'R') {
-        if (replayMode) exitReplayMode();
-        else enterReplayMode();
-    }
-    if (replayMode) {
-        if (e.key === 'ArrowLeft') { e.preventDefault(); replayAutoPlaying = false; updateAutoPlayButton(); replayStep(-1); }
-        if (e.key === 'ArrowRight') { e.preventDefault(); if (!state.replayAnimating) replayAnimatedStep(); }
-        if (e.key === 'Home') { e.preventDefault(); replayAutoPlaying = false; updateAutoPlayButton(); replayJump(0); }
-        if (e.key === 'End') { e.preventDefault(); replayAutoPlaying = false; updateAutoPlayButton(); replayJump(replayData.snapshots.length - 1); }
-        if (e.key === ' ') { e.preventDefault(); toggleAutoPlay(); }
-        if (e.key === 'Escape') exitReplayMode();
-    }
-});
-
-window.addEventListener('mousemove', e => {
-    if (debug.enabled) debug.updateFromMouse(e.clientX, e.clientY);
 });
 
 // Animation Loop
@@ -1162,235 +606,6 @@ function animate() {
 }
 
 window.addEventListener('resize', () => { renderer.setSize(window.innerWidth, window.innerHeight); fitCamera(); });
-
-// Goals Panel & Color Panel logic (Simplified for brevity but functional)
-setupButton('settings-goals-btn', () => { state.select(null); goalsManager.renderPanel(currentGoalSort); document.getElementById('goals-overlay').classList.add('visible'); document.getElementById('goals-overlay').style.display='flex'; });
-setupButton('settings-replay-btn', () => { state.select(null); toggleSettings(); enterReplayMode(); });
-document.getElementById('goals-close').onclick = () => document.getElementById('goals-overlay').classList.remove('visible');
-
-// Goals sort buttons
-let currentGoalSort = 'count';
-document.querySelectorAll('#goals-sort .sort-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const sortBy = btn.dataset.sort;
-        if (sortBy === currentGoalSort) return;
-        currentGoalSort = sortBy;
-        document.querySelectorAll('#goals-sort .sort-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        goalsManager.renderPanel(sortBy);
-        soundManager.click();
-    });
-});
-setupButton('settings-colors-btn', () => { state.select(null); document.getElementById('colors-overlay').classList.add('visible'); document.getElementById('colors-overlay').style.display='flex'; populateColorsPanel(); });
-document.getElementById('colors-close').onclick = () => document.getElementById('colors-overlay').classList.remove('visible');
-
-// Populate colors logic
-function populateColorsPanel() {
-    const list = document.getElementById('colors-list');
-    list.innerHTML = '';
-    colorManager.colorNames.forEach(key => {
-        const hex = colorManager.intToHex(colorManager.getColor(key));
-        const item = document.createElement('div');
-        item.className = 'color-item';
-        item.innerHTML = `<span class="color-label" style="color:${hex}">${COLOR_LETTERS[key]}</span><input type="color" value="${hex}" data-key="${key}">`;
-        item.querySelector('input').onchange = (e) => { colorManager.setColor(key, colorManager.hexToInt(e.target.value)); };
-        list.appendChild(item);
-    });
-}
-document.getElementById('colors-apply').onclick = () => { colorManager.save(); cubeRenderer.updateTextures(usingNumbers); document.getElementById('colors-overlay').classList.remove('visible'); };
-document.getElementById('colors-reset').onclick = () => { colorManager.reset(); cubeRenderer.updateTextures(usingNumbers); populateColorsPanel(); };
-
-// Effects Panel logic
-setupButton('settings-effects-btn', () => {
-    state.select(null);
-    refreshEffectsPanel();
-    document.getElementById('effects-overlay').style.display = 'flex';
-    document.getElementById('effects-overlay').offsetHeight;
-    document.getElementById('effects-overlay').classList.add('visible');
-});
-document.getElementById('effects-close').onclick = () => document.getElementById('effects-overlay').classList.remove('visible');
-document.getElementById('effects-overlay').onclick = e => { if (e.target.id === 'effects-overlay') document.getElementById('effects-overlay').classList.remove('visible'); };
-
-function refreshEffectsPanel() {
-    // Game Speed
-    const speedBtn = document.getElementById('toggle-game-speed');
-    const speedLabels = { fast: 'Fast', normal: 'Normal', relaxed: 'Relaxed' };
-    speedBtn.textContent = speedLabels[flairSettings.gameSpeed] || 'Normal';
-    speedBtn.classList.toggle('off', false);
-    
-    // Spinning Cubes
-    const spinBtn = document.getElementById('toggle-spinning');
-    spinBtn.textContent = flairSettings.spinningCubes ? 'On' : 'Off';
-    spinBtn.classList.toggle('off', !flairSettings.spinningCubes);
-    
-    // Particles
-    const partBtn = document.getElementById('toggle-particles');
-    const partLabels = { low: 'Low', normal: 'Normal', high: 'High' };
-    partBtn.textContent = partLabels[flairSettings.particleDensity] || 'Normal';
-    partBtn.classList.toggle('off', false);
-    
-    // Text Popups
-    const popBtn = document.getElementById('toggle-popups');
-    popBtn.textContent = flairSettings.textPopups ? 'On' : 'Off';
-    popBtn.classList.toggle('off', !flairSettings.textPopups);
-    
-    // Starfield
-    const starBtn = document.getElementById('toggle-starfield');
-    starBtn.textContent = flairSettings.starfield ? 'On' : 'Off';
-    starBtn.classList.toggle('off', !flairSettings.starfield);
-    
-    // Match Flash
-    const flashBtn = document.getElementById('toggle-match-flash');
-    flashBtn.textContent = flairSettings.matchFlash ? 'On' : 'Off';
-    flashBtn.classList.toggle('off', !flairSettings.matchFlash);
-}
-
-setupButton('toggle-game-speed', () => {
-    const cycle = { fast: 'normal', normal: 'relaxed', relaxed: 'fast' };
-    flairSettings.gameSpeed = cycle[flairSettings.gameSpeed] || 'normal';
-    settingsManager.set('flairGameSpeed', flairSettings.gameSpeed);
-    state.gameSpeed = SPEED_MAP[flairSettings.gameSpeed];
-    refreshEffectsPanel();
-    soundManager.click();
-});
-
-setupButton('toggle-spinning', () => {
-    flairSettings.spinningCubes = !flairSettings.spinningCubes;
-    settingsManager.set('flairSpinningCubes', flairSettings.spinningCubes);
-    refreshEffectsPanel();
-    soundManager.click();
-});
-
-setupButton('toggle-particles', () => {
-    const cycle = { low: 'normal', normal: 'high', high: 'low' };
-    flairSettings.particleDensity = cycle[flairSettings.particleDensity] || 'normal';
-    settingsManager.set('flairParticleDensity', flairSettings.particleDensity);
-    refreshEffectsPanel();
-    soundManager.click();
-});
-
-setupButton('toggle-popups', () => {
-    flairSettings.textPopups = !flairSettings.textPopups;
-    settingsManager.set('flairTextPopups', flairSettings.textPopups);
-    refreshEffectsPanel();
-    soundManager.click();
-});
-
-setupButton('toggle-starfield', () => {
-    flairSettings.starfield = !flairSettings.starfield;
-    settingsManager.set('flairStarfield', flairSettings.starfield);
-    starfield.visible = flairSettings.starfield;
-    refreshEffectsPanel();
-    soundManager.click();
-});
-
-setupButton('toggle-match-flash', () => {
-    flairSettings.matchFlash = !flairSettings.matchFlash;
-    settingsManager.set('flairMatchFlash', flairSettings.matchFlash);
-    refreshEffectsPanel();
-    soundManager.click();
-});
-
-document.getElementById('effects-reset').onclick = () => {
-    flairSettings.gameSpeed = 'normal';
-    flairSettings.spinningCubes = false;
-    flairSettings.particleDensity = 'normal';
-    flairSettings.textPopups = true;
-    flairSettings.starfield = true;
-    flairSettings.matchFlash = true;
-    settingsManager.set('flairGameSpeed', 'normal');
-    settingsManager.set('flairSpinningCubes', false);
-    settingsManager.set('flairParticleDensity', 'normal');
-    settingsManager.set('flairTextPopups', true);
-    settingsManager.set('flairStarfield', true);
-    settingsManager.set('flairMatchFlash', true);
-    state.gameSpeed = 1.0;
-    starfield.visible = true;
-    refreshEffectsPanel();
-    soundManager.click();
-};
-
-// Sounds Panel logic
-setupButton('settings-sounds-btn', () => {
-    state.select(null);
-    populateSoundsPanel();
-    document.getElementById('sounds-overlay').style.display = 'flex';
-    document.getElementById('sounds-overlay').offsetHeight;
-    document.getElementById('sounds-overlay').classList.add('visible');
-    soundManager.resume();
-});
-document.getElementById('sounds-close').onclick = () => document.getElementById('sounds-overlay').classList.remove('visible');
-document.getElementById('sounds-overlay').onclick = e => { if (e.target.id === 'sounds-overlay') document.getElementById('sounds-overlay').classList.remove('visible'); };
-
-function populateSoundsPanel() {
-    const list = document.getElementById('sounds-list');
-    list.innerHTML = '';
-    SOUND_DEFS.forEach(s => {
-        const on = soundManager.toggles[s.key] !== false;
-        const row = document.createElement('div');
-        row.className = 'sound-row';
-        row.innerHTML = `
-            <span class="sound-name">${s.label}</span>
-            <button class="sound-preview" data-sound="${s.key}" title="Preview">▶</button>
-            <button class="sound-toggle ${on ? '' : 'off'}" data-sound="${s.key}">${on ? 'On' : 'Off'}</button>
-        `;
-        // Preview button
-        row.querySelector('.sound-preview').addEventListener('click', (e) => {
-            e.stopPropagation();
-            soundManager.preview(s.key);
-        });
-        row.querySelector('.sound-preview').addEventListener('touchend', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            soundManager.preview(s.key);
-        });
-        // Toggle button
-        const toggleBtn = row.querySelector('.sound-toggle');
-        const toggleHandler = (e) => {
-            e.stopPropagation();
-            const newState = !soundManager.toggles[s.key];
-            soundManager.toggles[s.key] = newState;
-            settingsManager.set(s.settingsKey, newState);
-            toggleBtn.textContent = newState ? 'On' : 'Off';
-            toggleBtn.classList.toggle('off', !newState);
-        };
-        toggleBtn.addEventListener('click', toggleHandler);
-        toggleBtn.addEventListener('touchend', (e) => { e.preventDefault(); toggleHandler(e); });
-        list.appendChild(row);
-    });
-}
-
-document.getElementById('sounds-all-on').onclick = () => {
-    SOUND_DEFS.forEach(s => {
-        soundManager.toggles[s.key] = true;
-        settingsManager.set(s.settingsKey, true);
-    });
-    populateSoundsPanel();
-    soundManager.click();
-};
-document.getElementById('sounds-all-off').onclick = () => {
-    SOUND_DEFS.forEach(s => {
-        soundManager.toggles[s.key] = false;
-        settingsManager.set(s.settingsKey, false);
-    });
-    populateSoundsPanel();
-};
-
-// Reset Progress confirmation dialog handlers
-document.getElementById('reset-btn').onclick = () => {
-    document.getElementById('reset-confirm').classList.add('visible');
-};
-document.getElementById('reset-cancel').onclick = () => {
-    document.getElementById('reset-confirm').classList.remove('visible');
-};
-document.getElementById('reset-confirm-btn').onclick = () => {
-    goalsManager.reset();
-    state.score = 0; displayedScore = 0;
-    document.getElementById('score').textContent = 'Score: 0';
-    goalsManager.renderPanel(currentGoalSort);
-    document.getElementById('reset-confirm').classList.remove('visible');
-    soundManager.click();
-};
 
 // Replay bar controls
 document.getElementById('replay-start').onclick = () => { if (replayMode) { replayAutoPlaying = false; updateAutoPlayButton(); replayJump(0); } };
@@ -1426,6 +641,13 @@ if (import.meta.env.DEV) {
         setGameSpeed: (v) => { state.gameSpeed = v; },
         setUserInteracted: (v) => { state.hasUserInteracted = v; },
         progress: () => JSON.parse(JSON.stringify(goalsManager.data)),
+        selected: () => (state.selectedCube ? { plane: state.selectedCube.plane, gx: state.selectedCube.gridX, gy: state.selectedCube.gridY, gz: state.selectedCube.gridZ } : null),
+        cubeScreenPos(ref) {
+            const c = findCube(ref);
+            if (!c) throw new Error(`cubeScreenPos: cube not found ${JSON.stringify(ref)}`);
+            const p = new THREE.Vector3(c.position.x, c.position.y, c.position.z).project(camera);
+            return { x: (p.x + 1) / 2 * window.innerWidth, y: (-p.y + 1) / 2 * window.innerHeight };
+        },
         swap(move) {
             const a = findCube(move.c1), b = findCube(move.c2);
             if (!a || !b) throw new Error(`swap: cube not found ${JSON.stringify(move)}`);
