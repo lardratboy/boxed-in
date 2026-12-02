@@ -76,7 +76,8 @@ src/
     replay.js              move log, replay mode, import/export
   persistence/             storage.js, settings.js, colors.js, progress.js (stats and discovered shapes),
                            track-progress.js (records live play from turn events)
-  audio/                   sound-manager.js, sound-defs.js
+  audio/                   sound-manager.js (synth), sound-defs.js (each sound's recipe + toggle),
+                           game-sounds.js (turn events -> sounds)
   render/                  scene.js (renderer, lights, camera fit), cube-renderer.js,
                            particles.js, starfield.js, cube-animation.js (per-frame lerp/scale)
   ui/                      hud.js, bonus.js, toast.js, input.js, keyboard.js, debug.js,

@@ -31,7 +31,7 @@ until `legacy.js` is gone.
       data saved by the original loads correctly.
 - [x] **1.7 `game/`**: the event emitter, game state, the turn flow and `core/scoring.js`. The turn flow emits events
       and no longer calls the DOM or sound directly.
-- [ ] **1.8 `audio/`**: the sound manager and sound definitions, driven by events.
+- [x] **1.8 `audio/`**: the sound manager and sound definitions, driven by events.
 - [ ] **1.9 `render/`**: scene, lights, camera fit, cube renderer, particles, starfield and per-frame cube animation.
 - [ ] **1.10 `ui/`**: HUD, bonus popups, toast, input and raycasting, keyboard, debug bar and every panel.
 - [ ] **1.11 Replay**: `game/replay.js` and `ui/replay-bar.js`. An exported replay from the original must still import.
@@ -95,6 +95,9 @@ Candidate work:
 - **A pending animated replay step survives leaving replay.** `replayAnimatedStep` schedules `trySwap` 300 ms ahead on a plain
   `setTimeout`. Pausing auto-play and pressing Play From Here (or Exit) inside that window does not cancel it, so the swap still runs on
   cubes from the replay board. It can make the smoke test's UI tour flaky under load (seen once in 1.7's full e2e run; it passed 24 of 24 times alone).
+- **Sound previews are cut short while sound is off.** `preview()` turns the master switch on only for the duration of the call, so
+  notes that a recipe schedules for later stay silent. With Settings > Sound off, Match, Explode, Boxed In, Smart Move and Goal
+  Discovered preview nothing, and the others play only their first note. Confirmed in the browser on both pages in 1.8.
 - To investigate: changing the color count while a chain is still resolving calls `initBoard()` while
   `processMatches` timers are still pending.
 
@@ -203,3 +206,20 @@ Candidate work:
     matched on every move. At gameSpeed 0, one run had one note land in the next move's window: toast jingles run on unscaled timers.
     A rerun matched on every move, and so did a run of the original against itself.
 - 2026-12-02 (1.7): `SELECTED_SCALE` (1.15) moved to `config.js`.
+- 2026-12-02 (1.8): `audio/` is split into three files:
+  - `sound-defs.js`: `SOUND_DEFS` holds each sound's key, settings key, label, recipe and preview arguments. The recipes are the original
+    `_click`…`_goalDiscovered` methods, moved verbatim with `this` as a parameter.
+  - `sound-manager.js`: `RetroSoundManager` is the synth. It is verbatim apart from `play(name, …args)`, which replaces the ten
+    `_name` methods, and `loadSettings(get)`, which replaces the init code in `legacy.js`. `AudioContext` and `setTimeout` are
+    injectable for tests.
+  - `game-sounds.js`: `connectSounds(events, sound)` plays the turn sounds from events, so the turn listeners in `legacy.js` no longer
+    call sound. UI clicks, panel previews and the toast jingle still call the synth directly; those calls move with `ui/` in 1.10.
+- 2026-12-02 (1.8): `connectSounds` must subscribe before `trackProgress`. A shape discovered in a round plays its jingle from the progress
+  listener, and the original played the match sound first. Both files note this.
+- 2026-12-02 (1.8): Evidence of parity:
+  - `tests/unit/sound.test.js` runs the original `RetroSoundManager` class and ours on a fake `AudioContext`, which logs every node, parameter
+    call and time. It compares every public call and every preview, with the context running or suspended, the master switch on or off,
+    and toggles on or off. It also covers a 500-plus-event overlapping sequence and the no-Web-Audio fallback.
+  - The turn differential test now uses the real `connectSounds`.
+  - In the browser, the 20-move sound and popup check matched the original on every move at speeds 1 and 0. Every Sounds panel preview,
+    with sound on and with sound off, played the same notes as the original, and the labels, the toggle and the saved setting matched too.

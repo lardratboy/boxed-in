@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { COLOR_KEYS, GRID_SIZE, SELECTED_SCALE, TIMING } from '../../src/config.js';
 import { canSwapMoore, canSwapVonNeumann } from '../../src/core/adjacency.js';
+import { connectSounds } from '../../src/audio/game-sounds.js';
 import { Board } from '../../src/core/board.js';
 import { mulberry32 } from '../../src/core/rng.js';
 import { Emitter, EVENTS } from '../../src/game/events.js';
@@ -79,44 +80,34 @@ function originalGame({ board, swapMode, clock, log, progress }) {
 }
 
 const BONUS_TEXT = {
-  boxedIn: (b) => [`BOXED IN! +${b.points}`, 'boxed-in', 'boxedIn'],
-  tripleThreat: (b) => [`TRIPLE THREAT! +${b.points}`, 'triple-threat', 'combo', 3],
-  smartMove: (b) => [`SMART MOVE! +${b.points}`, 'smart-move', 'smartMove'],
-  lineClear: (b) => [b.count > 1 ? `${b.count}x LINE CLEAR! +${b.points}` : `LINE CLEAR! +${b.points}`, 'line-clear', 'lineClear'],
-  panelClear: () => ['PANEL CLEAR! 💎', 'panel-clear', 'lineClear'],
+  boxedIn: (b) => [`BOXED IN! +${b.points}`, 'boxed-in'],
+  tripleThreat: (b) => [`TRIPLE THREAT! +${b.points}`, 'triple-threat'],
+  smartMove: (b) => [`SMART MOVE! +${b.points}`, 'smart-move'],
+  lineClear: (b) => [b.count > 1 ? `${b.count}x LINE CLEAR! +${b.points}` : `LINE CLEAR! +${b.points}`, 'line-clear'],
+  panelClear: () => ['PANEL CLEAR! 💎', 'panel-clear'],
 };
 
 /**
- * Ours: the real Turn and progress tracking, with listeners that do what the handlers in
- * src/legacy.js do, logging instead of touching the DOM and sound.
+ * Ours: the real Turn, sounds (audio/game-sounds.js, on a logging synth) and progress
+ * tracking, plus listeners that do what the DOM handlers in src/legacy.js do, logging.
  */
 function ourGame({ board, swapMode, clock, log, progress }) {
   const events = new Emitter();
   const state = new GameState(events);
   const turn = new Turn({ board, state, events, rules: { swapMode }, schedule: clock.schedule });
-  events.on(EVENTS.SELECT, () => log('sound', 'click'));
-  events.on(EVENTS.SWAP_REJECTED, () => log('sound', 'invalidSwap'));
+  connectSounds(events, new Proxy({}, { get: (_, name) => (...args) => log('sound', name, ...args) }));
   events.on(EVENTS.SWAP, ({ c1, c2, interacted, replaying }) => {
-    log('sound', 'swap');
     if (interacted && !replaying) log('replay', 'recordMove', ref(c1), ref(c2));
   });
   events.on(EVENTS.ROUND, ({ comboLevel, cubesCleared, comboCubesTotal, interacted }) => {
     if (interacted) log('hud', 'blocks', cubesCleared, comboCubesTotal);
-    if (comboLevel > 1) {
-      if (interacted) log('sound', 'combo', comboLevel);
-      log('hud', 'throb', comboLevel);
-    } else if (interacted) log('sound', 'match');
+    if (comboLevel > 1) log('hud', 'throb', comboLevel);
   });
-  events.on(EVENTS.CUBE_POP, ({ cube, groupIndex, index, interacted }) => {
+  events.on(EVENTS.CUBE_POP, ({ cube }) => {
     log('fx', 'explode', v3(cube.position), DEFAULT_COLOR_MAP[cube.colorKey]);
-    if (interacted) log('sound', 'explode', index * 30, groupIndex);
   });
   events.on(EVENTS.SCORE, ({ score }) => log('score', score));
-  events.on(EVENTS.BONUS, (b) => {
-    const [text, type, ...sound] = BONUS_TEXT[b.type](b);
-    if (b.interacted) log('sound', ...sound);
-    log('bonus', text, type);
-  });
+  events.on(EVENTS.BONUS, (b) => log('bonus', ...BONUS_TEXT[b.type](b)));
   events.on(EVENTS.CHAIN_END, ({ comboLevel, cubesCleared, points, interacted, replaying }) => {
     const bestCombo = progress.data.stats.maxCombo;
     const hitRecord = bestCombo >= 3 && comboLevel >= bestCombo;

@@ -37,11 +37,15 @@ export function loadOriginalClass(name, deps = {}) {
 }
 
 /**
- * @param {string} name  object constant declared at column 0 as `const name = {`, ending `};`
+ * @param {string} name  object or array constant declared at column 0 as `const name = {`
+ *   (ending `};`) or `const name = [` (ending `];`)
  * @returns {unknown}
  */
 export function loadOriginalConst(name) {
-  return evaluate(declaration(`const ${name} = {`, '\n};\n'), name, {});
+  const source = html.includes(`\nconst ${name} = [`)
+    ? declaration(`const ${name} = [`, '\n];\n')
+    : declaration(`const ${name} = {`, '\n};\n');
+  return evaluate(source, name, {});
 }
 
 /** A localStorage stand-in for classes that load or save in their constructor. */

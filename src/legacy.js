@@ -13,144 +13,11 @@ import { Progress } from './persistence/progress.js';
 import { SettingsManager } from './persistence/settings.js';
 import { ColorManager } from './persistence/colors.js';
 import { trackProgress } from './persistence/track-progress.js';
+import { RetroSoundManager } from './audio/sound-manager.js';
+import { SOUND_DEFS } from './audio/sound-defs.js';
+import { connectSounds } from './audio/game-sounds.js';
 
-// ============================================
-// SOUND MANAGER
-// ============================================
-class RetroSoundManager {
-    constructor() {
-        this.audioContext = null;
-        this.masterGain = null;
-        this.enabled = true;
-        this.toggles = {}; // Per-sound toggles, keyed by sound name
-        this.initAudio();
-    }
-    
-    initAudio() {
-        try {
-            this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            this.masterGain = this.audioContext.createGain();
-            this.masterGain.gain.value = 0.25;
-            this.masterGain.connect(this.audioContext.destination);
-        } catch (e) {
-            console.warn('Web Audio API not supported');
-            this.enabled = false;
-        }
-    }
-    
-    resume() {
-        if (this.audioContext?.state === 'suspended') this.audioContext.resume();
-    }
-    
-    setEnabled(v) { this.enabled = v; }
-    isEnabled() { return this.enabled; }
-    canPlay(name) { return this.toggles[name] !== false; }
-    
-    playTone(freq, dur, wave = 'square', vol = 0.1) {
-        if (!this.enabled || !this.audioContext) return;
-        if (this.audioContext.state === 'suspended') return;
-        
-        const osc = this.audioContext.createOscillator();
-        const gain = this.audioContext.createGain();
-        const now = this.audioContext.currentTime;
-        
-        osc.type = wave;
-        osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(0, now);
-        gain.gain.linearRampToValueAtTime(vol, now + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-        
-        osc.connect(gain);
-        gain.connect(this.masterGain);
-        osc.start();
-        osc.stop(now + dur);
-    }
-    
-    playSweep(startFreq, endFreq, dur, wave = 'sawtooth', vol = 0.12) {
-        if (!this.enabled || !this.audioContext) return;
-        if (this.audioContext.state === 'suspended') return;
-        
-        const osc = this.audioContext.createOscillator();
-        const gain = this.audioContext.createGain();
-        const now = this.audioContext.currentTime;
-        
-        osc.type = wave;
-        osc.frequency.setValueAtTime(startFreq, now);
-        osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
-        gain.gain.setValueAtTime(vol, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-        
-        osc.connect(gain);
-        gain.connect(this.masterGain);
-        osc.start();
-        osc.stop(now + dur);
-    }
-    
-    playChord(freqs, dur, wave = 'square', vol = 0.06) {
-        freqs.forEach((f, i) => setTimeout(() => this.playTone(f, dur, wave, vol), i * 50));
-    }
-    
-    // --- Sound effects (each gated by its toggle) ---
-    _click() { this.playTone(150, 0.1, 'sine', 0.12); this.playTone(300, 0.1, 'square', 0.06); }
-    _swap() { this.playTone(440, 0.1, 'sine', 0.08); setTimeout(() => this.playTone(554, 0.1, 'sine', 0.08), 50); }
-    _match() { this.playChord([523, 659, 784], 0.3, 'triangle', 0.07); }
-    _explode(delay = 0, idx = 0) {
-        const scale = [220, 247, 277, 311, 349, 392, 440, 494];
-        setTimeout(() => this.playTone(scale[Math.min(idx, 7)], 0.4, 'triangle', 0.08), delay);
-    }
-    _combo(level) {
-        const base = 440 + level * 100;
-        this.playTone(base, 0.15, 'square', 0.1);
-        setTimeout(() => this.playTone(base * 1.25, 0.15, 'square', 0.1), 80);
-        setTimeout(() => this.playTone(base * 1.5, 0.2, 'square', 0.12), 160);
-    }
-    _lineClear() {
-        this.playSweep(200, 800, 0.3, 'square', 0.12);
-        setTimeout(() => this.playChord([523, 784, 1047, 1319], 0.4, 'triangle', 0.08), 150);
-    }
-    _boxedIn() {
-        [880, 784, 659, 587].forEach((f, i) => setTimeout(() => this.playTone(f, 0.08, 'square', 0.08), i * 80));
-        setTimeout(() => this.playTone(1047, 0.2, 'square', 0.15), 340);
-    }
-    _smartMove() {
-        this.playChord([262, 330, 392, 523], 0.8, 'triangle', 0.07);
-    }
-    _invalidSwap() {
-        this.playTone(150, 0.15, 'sawtooth', 0.12);
-        setTimeout(() => this.playTone(120, 0.15, 'sawtooth', 0.1), 100);
-    }
-    _goalDiscovered() {
-        [659, 784, 988].forEach((f, i) => setTimeout(() => this.playTone(f, 0.15, 'sine', 0.1), i * 100));
-        setTimeout(() => this.playTone(1319, 0.3, 'triangle', 0.12), 300);
-    }
-    
-    // Public API — respects per-sound toggles
-    click() { if (this.canPlay('click')) this._click(); }
-    swap() { if (this.canPlay('swap')) this._swap(); }
-    match() { if (this.canPlay('match')) this._match(); }
-    explode(delay = 0, idx = 0) { if (this.canPlay('explode')) this._explode(delay, idx); }
-    combo(level) { if (this.canPlay('combo')) this._combo(level); }
-    lineClear() { if (this.canPlay('lineClear')) this._lineClear(); }
-    boxedIn() { if (this.canPlay('boxedIn')) this._boxedIn(); }
-    smartMove() { if (this.canPlay('smartMove')) this._smartMove(); }
-    invalidSwap() { if (this.canPlay('invalidSwap')) this._invalidSwap(); }
-    goalDiscovered() { if (this.canPlay('goalDiscovered')) this._goalDiscovered(); }
-    
-    // Preview — always plays (bypasses toggle), used by sound explorer
-    preview(name) {
-        const wasEnabled = this.enabled;
-        this.enabled = true;
-        this.resume();
-        const method = '_' + name;
-        if (typeof this[method] === 'function') {
-            if (name === 'combo') this[method](3);
-            else if (name === 'explode') this[method](0, 3);
-            else this[method]();
-        }
-        this.enabled = wasEnabled;
-    }
-}
-
+// Sound effects: audio/ (driven by turn events; UI clicks call it directly)
 const soundManager = new RetroSoundManager();
 
 // ============================================
@@ -732,25 +599,8 @@ state.gameSpeed = SPEED_MAP[flairSettings.gameSpeed] || 1.0;
 // Apply starfield visibility
 starfield.visible = flairSettings.starfield;
 
-// Apply saved sound setting
-soundManager.setEnabled(settingsManager.get('soundEnabled'));
-
-// Initialize per-sound toggles
-const soundDefs = [
-    { key: 'click',          settingsKey: 'sndClick',          label: 'Click' },
-    { key: 'swap',           settingsKey: 'sndSwap',           label: 'Swap' },
-    { key: 'match',          settingsKey: 'sndMatch',          label: 'Match' },
-    { key: 'explode',        settingsKey: 'sndExplode',        label: 'Explode' },
-    { key: 'combo',          settingsKey: 'sndCombo',          label: 'Combo' },
-    { key: 'lineClear',      settingsKey: 'sndLineClear',      label: 'Line Clear' },
-    { key: 'boxedIn',        settingsKey: 'sndBoxedIn',        label: 'Boxed In' },
-    { key: 'smartMove',      settingsKey: 'sndSmartMove',      label: 'Smart Move' },
-    { key: 'invalidSwap',    settingsKey: 'sndInvalidSwap',    label: 'Invalid Swap' },
-    { key: 'goalDiscovered', settingsKey: 'sndGoalDiscovered', label: 'Goal Discovered' }
-];
-soundDefs.forEach(s => {
-    soundManager.toggles[s.key] = settingsManager.get(s.settingsKey) !== false;
-});
+// Apply saved sound settings (master switch and per-sound toggles)
+soundManager.loadSettings(key => settingsManager.get(key));
 
 // Update textures to match saved symbol setting
 cubeRenderer.updateTextures(usingNumbers);
@@ -1149,13 +999,10 @@ document.getElementById('score').textContent = `Score: ${state.score.toLocaleStr
 // Turn flow (game/turn.js). The swap mode is read live, as the Settings panel changes it.
 const turn = new Turn({ board, state, events, rules: { get swapMode() { return swapMode; } } });
 
-// Turn events -> DOM and sound (these move to audio/ and ui/ in steps 1.8 and 1.10)
-events.on(EVENTS.SELECT, () => soundManager.click());
-
-events.on(EVENTS.SWAP_REJECTED, () => soundManager.invalidSwap());
+// Turn events -> sound (audio/game-sounds.js), then DOM (these listeners move to ui/ in 1.10)
+connectSounds(events, soundManager);
 
 events.on(EVENTS.SWAP, ({ c1, c2, interacted, replaying }) => {
-    soundManager.swap();
     // Clean up combo display
     if (comboThrob) { comboThrob.cancel(); comboThrob = null; }
     comboBaseScale = 1;
@@ -1182,34 +1029,23 @@ events.on(EVENTS.SWAP, ({ c1, c2, interacted, replaying }) => {
 events.on(EVENTS.ROUND, ({ comboLevel, cubesCleared, comboCubesTotal, interacted }) => {
     // Update blocks counter with +N popup
     if (interacted) updateBlocksCounter(cubesCleared, comboCubesTotal);
-    
-    if (comboLevel > 1) {
-        if (interacted) soundManager.combo(comboLevel);
-        throbComboDisplay(comboLevel);
-    } else {
-        if (interacted) soundManager.match();
-    }
+    if (comboLevel > 1) throbComboDisplay(comboLevel);
 });
 
-events.on(EVENTS.CUBE_POP, ({ cube, groupIndex, index, interacted }) => {
+events.on(EVENTS.CUBE_POP, ({ cube }) => {
     particles.explode(cube.position, colorMap[cube.colorKey]);
-    if (interacted) soundManager.explode(index * 30, groupIndex);
 });
 
 events.on(EVENTS.SCORE, ({ score }) => animateScore(score));
 
 const BONUS_DISPLAY = {
-    boxedIn:      b => [`BOXED IN! +${b.points}`, 'boxed-in', () => soundManager.boxedIn()],
-    tripleThreat: b => [`TRIPLE THREAT! +${b.points}`, 'triple-threat', () => soundManager.combo(3)],
-    smartMove:    b => [`SMART MOVE! +${b.points}`, 'smart-move', () => soundManager.smartMove()],
-    lineClear:    b => [b.count > 1 ? `${b.count}x LINE CLEAR! +${b.points}` : `LINE CLEAR! +${b.points}`, 'line-clear', () => soundManager.lineClear()],
-    panelClear:   () => ['PANEL CLEAR! 💎', 'panel-clear', () => soundManager.lineClear()], // Reuse big sound
+    boxedIn:      b => [`BOXED IN! +${b.points}`, 'boxed-in'],
+    tripleThreat: b => [`TRIPLE THREAT! +${b.points}`, 'triple-threat'],
+    smartMove:    b => [`SMART MOVE! +${b.points}`, 'smart-move'],
+    lineClear:    b => [b.count > 1 ? `${b.count}x LINE CLEAR! +${b.points}` : `LINE CLEAR! +${b.points}`, 'line-clear'],
+    panelClear:   () => ['PANEL CLEAR! 💎', 'panel-clear'],
 };
-events.on(EVENTS.BONUS, (bonus) => {
-    const [text, type, playSound] = BONUS_DISPLAY[bonus.type](bonus);
-    if (bonus.interacted) playSound();
-    showBonus(text, type);
-});
+events.on(EVENTS.BONUS, (bonus) => showBonus(...BONUS_DISPLAY[bonus.type](bonus)));
 
 // Must run before trackProgress's CHAIN_END listener: it reads the best combo before the
 // chain's combo can raise it.
@@ -1240,7 +1076,7 @@ events.on(EVENTS.CHAIN_END, ({ comboLevel, cubesCleared, points, interacted, rep
     if (replaying) onReplayChainComplete();
 });
 
-// Stats and Collection (after the HUD listeners above; see persistence/track-progress.js)
+// Stats and Collection (after the sound and HUD listeners above; see persistence/track-progress.js)
 trackProgress(events, goalsManager);
 
 
@@ -1948,7 +1784,7 @@ document.getElementById('sounds-overlay').onclick = e => { if (e.target.id === '
 function populateSoundsPanel() {
     const list = document.getElementById('sounds-list');
     list.innerHTML = '';
-    soundDefs.forEach(s => {
+    SOUND_DEFS.forEach(s => {
         const on = soundManager.toggles[s.key] !== false;
         const row = document.createElement('div');
         row.className = 'sound-row';
@@ -1983,7 +1819,7 @@ function populateSoundsPanel() {
 }
 
 document.getElementById('sounds-all-on').onclick = () => {
-    soundDefs.forEach(s => {
+    SOUND_DEFS.forEach(s => {
         soundManager.toggles[s.key] = true;
         settingsManager.set(s.settingsKey, true);
     });
@@ -1991,7 +1827,7 @@ document.getElementById('sounds-all-on').onclick = () => {
     soundManager.click();
 };
 document.getElementById('sounds-all-off').onclick = () => {
-    soundDefs.forEach(s => {
+    SOUND_DEFS.forEach(s => {
         soundManager.toggles[s.key] = false;
         settingsManager.set(s.settingsKey, false);
     });

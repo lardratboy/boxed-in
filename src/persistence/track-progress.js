@@ -3,8 +3,9 @@
  * and Collection by listening to turn events. Mirrors the original processMatches's
  * goalsManager calls.
  *
- * Subscribe this after the combo HUD: on CHAIN_END the HUD reads the previous best
- * combo before updateMaxCombo raises it.
+ * Subscribe this after the combo HUD (on CHAIN_END the HUD reads the previous best
+ * combo before updateMaxCombo raises it) and after audio/game-sounds.js (a discovered
+ * shape's jingle follows the match sound).
  */
 import { EVENTS } from '../game/events.js';
 
