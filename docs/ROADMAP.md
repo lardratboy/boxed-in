@@ -29,7 +29,7 @@ until `legacy.js` is gone.
       browser involved.
 - [x] **1.6 `persistence/`**: storage, settings, colors and progress, using the same keys and data shapes. Add a test that
       data saved by the original loads correctly.
-- [ ] **1.7 `game/`**: the event emitter, game state, the turn flow and `core/scoring.js`. The turn flow emits events
+- [x] **1.7 `game/`**: the event emitter, game state, the turn flow and `core/scoring.js`. The turn flow emits events
       and no longer calls the DOM or sound directly.
 - [ ] **1.8 `audio/`**: the sound manager and sound definitions, driven by events.
 - [ ] **1.9 `render/`**: scene, lights, camera fit, cube renderer, particles, starfield and per-frame cube animation.
@@ -89,6 +89,12 @@ Candidate work:
 - **Saved colors are fragile.** `ColorManager.save()` does not catch storage errors (the other managers do), so a full or
   blocked localStorage throws from the Colors panel's Apply button. On load, a saved color map replaces the defaults
   wholesale, so a save missing a color key loads that color as `undefined`. Both are pinned in `tests/unit/persistence.test.js`.
+- **Scoring before the first click is inconsistent.** Until `hasUserInteracted` is set, Smart Move, Line Clear and Panel Clear
+  are skipped, but Boxed In, Triple Threat and the chain score still count. It is latent, because the only turn that runs before a click is
+  the load-time check, on a board that `reset()` has already settled. Pinned in `tests/unit/scoring.test.js` and `turn.test.js`.
+- **A pending animated replay step survives leaving replay.** `replayAnimatedStep` schedules `trySwap` 300 ms ahead on a plain
+  `setTimeout`. Pausing auto-play and pressing Play From Here (or Exit) inside that window does not cancel it, so the swap still runs on
+  cubes from the replay board. It can make the smoke test's UI tour flaky under load (seen once in 1.7's full e2e run; it passed 24 of 24 times alone).
 - To investigate: changing the color count while a chain is still resolving calls `initBoard()` while
   `processMatches` timers are still pending.
 
@@ -169,3 +175,31 @@ Candidate work:
   - `tests/e2e/saved-data.spec.js` plays the original until it has saved real data, then loads that data into both pages and
     compares the score, settings, Collection, stats, colors, effects and sounds. Pointing the game at a different settings key
     makes it fail.
+- 2026-12-02 (1.7): The turn flow is split into these modules:
+  - `game/events.js`: an `Emitter` and 8 `EVENTS` with documented payloads.
+  - `game/game-state.js`: `GameState` holds the score, combo, selection, `isProcessing`, `hasUserInteracted`, `replayAnimating` and `gameSpeed`.
+  - `game/turn.js`: `Turn` contains `trySwap` and `processMatches`, moved from the original, plus `resolveAtLoad`.
+  - `core/scoring.js`: the chain score and the bonus rules.
+  - `persistence/track-progress.js`: records stats from events.
+
+  `Turn` schedules its timers through an injectable `schedule` (setTimeout by default), so tests can drive them with a manual clock.
+  The DOM and sound code that was inline in the turn flow is now event listeners in `legacy.js`, unchanged in substance.
+  Those listeners move to `audio/` and `ui/` in 1.8 and 1.10.
+- 2026-12-02 (1.7): `gameSpeed` and `replayAnimating` moved into `GameState`, because the turn flow reads them and replay changes them.
+  The legacy globals were renamed to `state.*` / `turn.*` by script, skipping comments. A grep afterwards found one bad hit,
+  the CSS class `'chain-score-flash'`, which is fixed. The new names `state`, `events` and `turn` shadow nothing in `legacy.js`.
+- 2026-12-02 (1.7): **Listener order matters once.** The combo HUD's `CHAIN_END` listener reads the previous best combo, so it must
+  subscribe before `trackProgress`, which raises the best combo. Both files note this. Other effects now run in a slightly different
+  order within the same synchronous step, for example `recordMatch` runs after all groups are highlighted instead of being interleaved
+  with the highlighting. None of these changes is observable, because `classifyShape` ignores `matchPhase`.
+- 2026-12-02 (1.7): Evidence of parity:
+  - Headless parity now also replays all 81 fixtures through the real `Turn` and progress tracking. It checks the score after every move
+    and the final shapes and stats, in under 2 s.
+  - `tests/unit/turn.test.js` loads the original's own `trySwap`, `processMatches`, `selectCubeLogic` and `saveLifetimeScore` into a
+    shared scope (the new `loadOriginalFunctions`). It runs them in lockstep with `Turn`, timer by timer, and compares state, every cube,
+    sounds, popups, replay calls and progress. It covers 15 random games of 30 moves at 4 game speeds, with clicks, replay and
+    preselection varied, plus crafted Boxed In and Panel Clear boards. The crafted boards are the panel-clear test that 1.1 asked for.
+  - A one-off browser check played 20 fixture moves on both pages with sound on. The oscillator notes, the popups and the HUD text
+    matched on every move. At gameSpeed 0, one run had one note land in the next move's window: toast jingles run on unscaled timers.
+    A rerun matched on every move, and so did a run of the original against itself.
+- 2026-12-02 (1.7): `SELECTED_SCALE` (1.15) moved to `config.js`.

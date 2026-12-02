@@ -1,0 +1,155 @@
+/**
+ * The turn flow: swap -> find matches -> highlight -> inflate -> pop -> clear -> gravity
+ * -> repeat until no matches remain. Owns the gameplay timers (each delay is scaled by
+ * state.gameSpeed when it is scheduled) and emits events (game/events.js) instead of
+ * touching the DOM or sound. The original trySwap and processMatches, moved.
+ *
+ * @typedef {import('../core/cube.js').LogicalCube} LogicalCube
+ * @typedef {(fn: () => void, ms: number) => unknown} Schedule
+ */
+import { TIMING } from '../config.js';
+import { canSwap } from '../core/adjacency.js';
+import { chainPoints, roundBonuses } from '../core/scoring.js';
+import { EVENTS } from './events.js';
+
+export class Turn {
+    /**
+     * @param {{ board: import('../core/board.js').Board,
+     *           state: import('./game-state.js').GameState,
+     *           events: import('./events.js').Emitter,
+     *           rules: { swapMode: 'neumann'|'moore'|'free' },
+     *           schedule?: Schedule }} deps
+     *   rules is read on every swap, so the game can pass a getter.
+     *   schedule defaults to setTimeout; tests pass a manual clock.
+     */
+    constructor({ board, state, events, rules, schedule = (fn, ms) => setTimeout(fn, ms) }) {
+        this.board = board;
+        this.state = state;
+        this.events = events;
+        this.rules = rules;
+        this.schedule = schedule;
+    }
+
+    /** Flags every event carries, read now. */
+    context() {
+        return { interacted: this.state.hasUserInteracted, replaying: this.state.replayAnimating };
+    }
+
+    /**
+     * The one-shot match check after the page loads (not scaled by gameSpeed). The board
+     * starts settled, so it normally finds nothing.
+     */
+    resolveAtLoad() {
+        this.schedule(() => { if (!this.state.isProcessing) this.processMatches(); }, TIMING.initialResolve);
+    }
+
+    /**
+     * Swap two cubes and resolve the chain that follows. Replay skips the swap-mode check.
+     * @param {LogicalCube} c1 @param {LogicalCube} c2
+     */
+    trySwap(c1, c2) {
+        const { state, events } = this;
+        if (!state.replayAnimating) {
+            if (!canSwap(this.rules.swapMode, c1, c2)) {
+                events.emit(EVENTS.SWAP_REJECTED, { c1, c2 });
+                state.select(null);
+                return;
+            }
+        }
+
+        state.isProcessing = true;
+        state.comboLevel = 0; state.comboCubesTotal = 0;
+        events.emit(EVENTS.SWAP, { c1, c2, ...this.context() });
+
+        this.board.swap(c1, c2);
+        state.lastSwappedCubes = { cube1: c1, cube2: c2 };
+        state.select(null);
+        this.schedule(() => this.processMatches(), TIMING.swapToMatch * state.gameSpeed);
+    }
+
+    /** One round: clear the board's matches and schedule the next round, or end the turn. */
+    processMatches() {
+        const { board, state, events } = this;
+        const matches = board.findMatches();
+        if (matches.length === 0) {
+            this.endChain();
+            return;
+        }
+
+        state.comboLevel++;
+        let cubesCleared = 0;
+        matches.forEach(group => cubesCleared += group.length);
+        state.comboCubesTotal += cubesCleared;
+
+        // Phase 1: Highlight all matched cubes
+        const matchedCubes = [];
+        matches.forEach(group => {
+            group.forEach(c => {
+                if (!c.isDying && c.matchPhase === 0) {
+                    c.position.copy(c.targetPos); // Snap to final position before removal animation
+                    c.matchPhase = 1;
+                    matchedCubes.push(c);
+                }
+            });
+        });
+        events.emit(EVENTS.ROUND, {
+            groups: matches, comboLevel: state.comboLevel, cubesCleared,
+            comboCubesTotal: state.comboCubesTotal, ...this.context(),
+        });
+
+        // Phase 2: After highlight pause, inflate
+        this.schedule(() => {
+            matchedCubes.forEach(c => { c.matchPhase = 2; });
+        }, TIMING.highlight * state.gameSpeed);
+
+        // Phase 3: After inflate, pop — particles, sounds, mark dying
+        this.schedule(() => {
+            matches.forEach((group, gi) => {
+                group.forEach((c, ci) => {
+                    if (c.matchPhase > 0 && !c.isDying) {
+                        c.isDying = true;
+                        c.matchPhase = 0;
+                        events.emit(EVENTS.CUBE_POP, { cube: c, groupIndex: gi, index: ci, interacted: state.hasUserInteracted });
+                    }
+                });
+            });
+        }, TIMING.pop * state.gameSpeed);
+
+        const bonuses = roundBonuses({
+            cubes: board.cubes, matched: matchedCubes, comboLevel: state.comboLevel,
+            swapped: state.lastSwappedCubes, interacted: state.hasUserInteracted,
+        });
+        if (state.comboLevel === 1 && state.lastSwappedCubes.cube1 && state.lastSwappedCubes.cube2) {
+            state.lastSwappedCubes = { cube1: null, cube2: null };
+        }
+        for (const bonus of bonuses) {
+            state.addScore(bonus.points);
+            events.emit(EVENTS.BONUS, { ...bonus, ...this.context() });
+        }
+
+        // Wait for highlight + inflate + shrink before cleanup
+        this.schedule(() => {
+            // Remove dead cubes from array
+            board.cubes = board.cubes.filter(c => !c.isDying);
+            board.updateRowArrays();
+            board.applyGravity();
+            this.schedule(() => this.processMatches(), TIMING.nextRound * state.gameSpeed);
+        }, TIMING.clear * state.gameSpeed);
+    }
+
+    /** No matches remain: score the chain and end the turn. */
+    endChain() {
+        const { state, events } = this;
+        state.isProcessing = false;
+        const cubesCleared = state.comboCubesTotal;
+        let points = 0;
+        if (cubesCleared > 0) {
+            points = chainPoints(cubesCleared, state.comboLevel);
+            state.addScore(points);
+            state.comboCubesTotal = 0;
+        }
+        events.emit(EVENTS.CHAIN_END, {
+            comboLevel: state.comboLevel, cubesCleared, points, score: state.score, ...this.context(),
+        });
+    }
+}

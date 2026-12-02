@@ -54,3 +54,22 @@ export function memoryStorage(initial = {}) {
     clear: () => { for (const k of Object.keys(data)) delete data[k]; },
   };
 }
+
+/**
+ * Load several top-level functions into one shared scope, so they can call each other
+ * and share the original's globals. `scope` supplies every free variable, as a Proxy-able
+ * object: reads and assignments (e.g. `score += 50`) go to it, so a test can watch them.
+ * Names `scope` does not have fall through to the real globals (Math, Set, ...).
+ * @param {string[]} names  functions declared at column 0 as `function name(`
+ * @param {Record<string, unknown>} scope
+ * @returns {Record<string, Function>}
+ */
+export function loadOriginalFunctions(names, scope) {
+  const source = names.map((n) => declaration(`function ${n}(`)).join('\n');
+  const proxy = new Proxy(scope, {
+    has: (target, key) => typeof key === 'string' && key in target,
+  });
+  // `with` is only allowed in sloppy mode, which new Function gives us.
+  // eslint-disable-next-line no-new-func
+  return new Function('scope', `with (scope) {\n${source}\nreturn { ${names.join(', ')} };\n}`)(proxy);
+}

@@ -43,3 +43,6 @@ export const TIMING = {
     nextRound: 350,       // gravity, then check for chain matches
     initialResolve: 800,  // one-shot check after page load (not scaled)
 };
+
+/** Scale of the selected cube (the renderer eases toward it). */
+export const SELECTED_SCALE = 1.15;
