@@ -1,21 +1,48 @@
 /**
- * Load a top-level function straight from the frozen prototype's source, so unit tests
- * can compare an extracted module against the code it came from (differential testing).
- * Only for self-contained functions; free variables must be passed in as `deps`.
+ * Load top-level functions and classes straight from the frozen prototype's source, so
+ * unit tests can compare an extracted module against the code it came from
+ * (differential testing). Free variables must be passed in as `deps`.
  */
 import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../../original/boxed-in.html', import.meta.url), 'utf8');
 
+/** Source of a top-level declaration starting with `head` at column 0, through its closing `}`. */
+function declaration(head) {
+  const start = html.indexOf(`\n${head}`);
+  if (start < 0) throw new Error(`original has no top-level ${head.trim()}`);
+  return html.slice(start, html.indexOf('\n}\n', start) + 3);
+}
+
+function evaluate(source, name, deps) {
+  return new Function(...Object.keys(deps), `${source}\nreturn ${name};`)(...Object.values(deps));
+}
+
 /**
- * @param {string} name   function name, declared at column 0 as `function name(`
+ * @param {string} name  function declared at column 0 as `function name(`
  * @param {Record<string, unknown>} [deps]  values for the function's free variables
  * @returns {Function}
  */
 export function loadOriginalFunction(name, deps = {}) {
-  const start = html.indexOf(`\nfunction ${name}(`);
-  if (start < 0) throw new Error(`original has no top-level function ${name}`);
-  const end = html.indexOf('\n}\n', start) + 3;
-  const source = html.slice(start, end);
-  return new Function(...Object.keys(deps), `${source}\nreturn ${name};`)(...Object.values(deps));
+  return evaluate(declaration(`function ${name}(`), name, deps);
+}
+
+/**
+ * @param {string} name  class declared at column 0 as `class name {`
+ * @param {Record<string, unknown>} [deps]  values for the class's free variables
+ * @returns {new (...args: any[]) => any}
+ */
+export function loadOriginalClass(name, deps = {}) {
+  return evaluate(declaration(`class ${name} {`), name, deps);
+}
+
+/** A localStorage stand-in for classes that load or save in their constructor. */
+export function memoryStorage(initial = {}) {
+  const data = { ...initial };
+  return {
+    getItem: (k) => (k in data ? data[k] : null),
+    setItem: (k, v) => { data[k] = String(v); },
+    removeItem: (k) => { delete data[k]; },
+    clear: () => { for (const k of Object.keys(data)) delete data[k]; },
+  };
 }

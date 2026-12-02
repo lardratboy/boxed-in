@@ -23,7 +23,7 @@ until `legacy.js` is gone.
       game plays the same way.
 - [x] **1.3 `config.js`, `core/rng.js` and `core/adjacency.js`**, with unit tests that cover every cross-face edge in
       each swap mode.
-- [ ] **1.4 `core/shapes.js`**: the shape catalog and `classifyShape`, with a test for every shape in all four rotations,
+- [x] **1.4 `core/shapes.js`**: the shape catalog and `classifyShape`, with a test for every shape in all four rotations,
       plus bridge, trifecta and blob.
 - [ ] **1.5 `core/cube.js`, `core/board.js` and `core/matching.js`.** Fixture parity now runs headless in Node, with no
       browser involved.
@@ -80,6 +80,12 @@ Candidate work:
   for Phase 2.
 - Replays keep only the last 25 moves (`maxWindow`).
 - The counter.dev analytics script loads in every environment, including local development.
+- **u-shape and U-shape can never be discovered.** They are rotations of c-shape and C-shape, which `classifyShape`
+  checks first, so 2 of the 17 Collection entries are impossible to earn. Fix options: drop them, or make one pair
+  orientation-specific. Unit tests in `tests/unit/shapes.test.js` pin this.
+- **Matches that fit no pattern are missing from the stats.** `classifyShape` returns null for groups of 5 or fewer cells
+  that match no pattern (the mirrored S, i.e. a Z; a 3-cube corner; most 5-cube shapes), and `recordMatch` returns before
+  counting `totalMatches` and `totalCubesCleared`. Score is not affected. Decide whether Z should count as an S.
 - To investigate: changing the color count while a chain is still resolving calls `initBoard()` while
   `processMatches` timers are still pending.
 
@@ -103,7 +109,7 @@ Candidate work:
   this code is the same as the order of their delays, so results match normal speed. The game logic never reads frame timing.
 - 2026-12-02 (1.1): Tests serve three.js from `node_modules` (byte-identical to the CDN r128 file) and block fonts and
   analytics, so parity runs offline. Fonts only change the letters drawn on cube textures.
-- 2026-12-02 (1.1): The fixtures never contain a u-shape, a U-shape or a panel clear. Step 1.4 covers those shapes with unit tests;
+- 2026-12-02 (1.1): The fixtures never contain a u-shape, a U-shape or a panel clear (1.4 found the u-shapes are unreachable; see Backlog). Step 1.4 covers the shapes with unit tests;
   the panel-clear bonus needs a unit test in 1.7.
 - 2026-12-02 (1.1): The capture is deterministic: `--check` reproduced all three files byte for byte. Seed 4242424242 with 8 colors
   settles to the same starting board under match-4 and match-5, so there are 26 distinct starting boards rather than 27. This is expected.
@@ -130,3 +136,8 @@ Candidate work:
   each caught. `passWithNoTests` is removed.
 - 2026-12-02 (1.3): Parity runs at `gameSpeed = 0`, so it cannot detect a wrong value in `TIMING`. Each timing replacement
   was made by exact-text substitution with a check that it matched once, keeping the same numbers.
+- 2026-12-02 (1.4): `core/shapes.js` holds `SHAPES` (the catalog), `PATTERNS` and `classifyShape` with its helpers, moved
+  verbatim from `GoalsManager`. The class now uses `this.shapes = SHAPES` and the imported `classifyShape`. Pattern order
+  is significant (the first match wins) and is documented. Unit tests compare the module with the original's
+  `GoalsManager.classifyShape` for all 1,067 polyominoes of up to 7 cells, at every position on every face, and for random
+  groups spread over two or three faces. `loadOriginalClass()` and `memoryStorage()` were added to `tests/unit/original-source.js`.
