@@ -1,0 +1,91 @@
+# Roadmap
+
+Work top to bottom. Each step gets its own branch and PR. Tick a step's box in the PR that completes it.
+The rules for each phase are in `CLAUDE.md`.
+
+## Phase 1: Refactor into modules (behavior parity)
+
+The approach replaces the original piece by piece. First the original script moves into `src/legacy.js`.
+Modules are then extracted from it one at a time, and the parity test stays green after every step
+until `legacy.js` is gone.
+
+- [ ] **1.0 Scaffold.** Add `package.json`, Vite, Vitest, Playwright and `three@0.128.0`, plus the npm scripts
+      listed in CLAUDE.md. `npm run dev` should serve the original game unchanged.
+- [ ] **1.1 Golden fixtures from the original.** A Playwright script loads `original/boxed-in.html` with
+      `Date.now` stubbed to a fixed seed, sets `hasUserInteracted = true` and a near-zero `gameSpeed`, and
+      runs a scripted list of moves through `trySwap`, waiting for `isProcessing` to clear after each one. After every move it records
+      `snapshotBoard()`, `score` and `gameRng.getState()`. Cover at least 3 seeds, crossed with the settings
+      colors 5/6/8, match 3/4/5 and swap modes. Write the results to `tests/fixtures/`. (The original's top-level
+      `let` and `function` names can be reached from `page.evaluate`.)
+- [ ] **1.2 Lift into a module.** Move the markup to `index.html`, the CSS to `src/styles/` and the script to
+      `src/legacy.js`, importing three from npm. Add the dev `window.__boxedIn` hook. The parity test passes, and the
+      game plays the same way.
+- [ ] **1.3 `config.js`, `core/rng.js` and `core/adjacency.js`**, with unit tests that cover every cross-face edge in
+      each swap mode.
+- [ ] **1.4 `core/shapes.js`**: the shape catalog and `classifyShape`, with a test for every shape in all four rotations,
+      plus bridge, trifecta and blob.
+- [ ] **1.5 `core/cube.js`, `core/board.js` and `core/matching.js`.** Fixture parity now runs headless in Node, with no
+      browser involved.
+- [ ] **1.6 `persistence/`**: storage, settings, colors and progress, using the same keys and data shapes. Add a test that
+      data saved by the original loads correctly.
+- [ ] **1.7 `game/`**: the event emitter, game state, the turn flow and `core/scoring.js`. The turn flow emits events
+      and no longer calls the DOM or sound directly.
+- [ ] **1.8 `audio/`**: the sound manager and sound definitions, driven by events.
+- [ ] **1.9 `render/`**: scene, lights, camera fit, cube renderer, particles, starfield and per-frame cube animation.
+- [ ] **1.10 `ui/`**: HUD, bonus popups, toast, input and raycasting, keyboard, debug bar and every panel.
+- [ ] **1.11 Replay**: `game/replay.js` and `ui/replay-bar.js`. An exported replay from the original must still import.
+- [ ] **1.12 Remove `legacy.js`.** After this, `main.js` only wires modules together. Pass full parity, run the playtest checklist below, and tag
+      `v0.9.0-modular`.
+
+### Playtest checklist (use it at 1.2, 1.10 and 1.12, and for any UI change)
+
+- [ ] Select, deselect, swap on one face, swap across an edge (each pair of faces), and an invalid swap (it plays a buzz)
+- [ ] The combo HUD throbs, the blocks counter shows +N popups, and the chain score flash appears
+- [ ] Each bonus fires at least once: Smart Move, Line Clear, Triple Threat, Boxed In
+- [ ] A new shape triggers its toast, and the Collection panel lists it (try all 3 sort orders)
+- [ ] Every Settings toggle survives a reload. Changing the color count resets the board
+- [ ] Colors panel: edit, apply and reset. Effects panel: every toggle and reset. Sounds panel: preview, toggle, all on and all off
+- [ ] Replay: `R`, arrow keys, Home/End, Space for auto-play, speed, slider, Play From Here, export, import, exit
+- [ ] Debug bar (`D`), window resize, and touch input on a phone
+
+## Phase 2: Make it a finished game (draft; to be shaped with the user after Phase 1)
+
+Open questions:
+- What is a session: endless play, limited moves, a timer, or levels built around goals? What ends a game?
+- Should the score be per game, with a high-score table, as well as the lifetime total?
+- Onboarding: a title screen, a how-to-play screen or a tutorial?
+- Target platform (mobile first?) and hosting (GitHub Pages?)
+
+Candidate work:
+- Game modes and game over
+- Title, pause and results screens
+- Per-game score and high scores, kept separate from the lifetime stats
+- Fixes from the Backlog
+- Upgrade three.js from r128 to the current release
+- Accessibility: reduced motion and colorblind support (the letter and number symbols are already in place)
+- Deployment and analytics policy
+
+## Backlog (problems found in the original; fix them in Phase 2)
+
+- **The smart refill mostly does nothing.** `applyGravity` passes `finalGridPos` with the wall's fixed coordinate set to `0`
+  (e.g. `{gridX: 0, …}` for the left wall), but cubes on that face have `-1`. As a result, same-face checks in
+  `isAdjacentToPosition` never match, and only neighbors across an edge are considered (original lines ~2764–2797,
+  3189, 3205, 3221). Fixing this changes which colors refill and so breaks replay determinism. Bump the replay format
+  version when fixing it.
+- In Settings, the "Effects" row toggles only spinning cubes, but its label suggests all effects. The "…" button
+  next to it opens the full Effects panel. This is confusing.
+- The `flairEnabled` / `flairSettings.enabled` setting is loaded but never used.
+- The score on screen is the lifetime score. Changing the color count resets the board but keeps the score. This is a design question
+  for Phase 2.
+- Replays keep only the last 25 moves (`maxWindow`).
+- The counter.dev analytics script loads in every environment, including local development.
+- To investigate: changing the color count while a chain is still resolving calls `initBoard()` while
+  `processMatches` timers are still pending.
+
+## Decision log
+
+- 2026-12-02: `original/` is frozen and serves as the reference for parity.
+- 2026-12-02: The stack is vanilla JS, Vite, Vitest and Playwright, with three pinned to 0.128.0 for Phase 1. This is the
+  smallest jump from the prototype. TypeScript and the three upgrade will be reconsidered in Phase 2.
+- 2026-12-02: The refactor replaces the original piece by piece through `src/legacy.js`, with parity fixtures captured from the original
+  before any code moves.

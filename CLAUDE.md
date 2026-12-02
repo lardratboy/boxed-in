@@ -1,0 +1,124 @@
+# Boxed In
+
+A 3D match game played on three 5×5 walls (left, right, floor) that meet at a corner.
+The player swaps neighboring cubes, including across the edges where walls meet, to make
+groups of N or more cubes of the same color. Cleared cubes are replaced by cubes that slide in from the far
+edge, and chain reactions build combos.
+
+## Where things are
+
+- `original/boxed-in.html`: the prototype (build 0.9). It is one 4,000-line file that loads three.js r128 from a CDN.
+  **It is frozen.** Never edit it. It is the reference that parity tests are checked against.
+- `src/`: the modular game, which grows during Phase 1.
+- `docs/ROADMAP.md`: the work queue. It holds the phases, numbered steps with checkboxes, a backlog of bugs and ideas, and the decision log.
+
+## How we work
+
+1. At the start of a session, read `docs/ROADMAP.md` and pick the first unchecked step in the current phase.
+   If the user asks for something else, do that instead, and add it to the roadmap if it is more than trivial.
+2. Each step gets its own branch (`refactor/<slug>`, `feat/<slug>` or `fix/<slug>`) and its own PR into `main`.
+   `main` must stay playable at every commit.
+3. Before you commit, check that `npm test` and `npm run build` pass. For any change people can see or hear, run the game (`npm run dev`) and check it.
+4. Finish a step in the same PR: tick its box in `docs/ROADMAP.md`, and add a line to the
+   decision log for any decision the user should know about.
+5. If you find a bug or idea outside the current step, add it to the roadmap Backlog and leave it unfixed for now.
+6. Commit messages are in the imperative and start with the step id, e.g.
+   `1.3: extract adjacency rules into core/adjacency.js`.
+
+## Phase 1 rules (refactor, the current phase)
+
+The goal is the same game split into modules, with tests. The bar is behavior parity.
+
+- **Make no changes to gameplay, tuning, visuals or audio.** Bugs that were already in the original go to the Backlog and
+  are fixed in Phase 2, even obvious ones. The one exception is a breakage caused by the refactor itself.
+- **Keep the order of RNG calls exactly the same.** Refills consume the seeded mulberry32 stream in this order:
+  `pickSmartColor` → `fisherYatesShuffle` → `gameRandom`. Replays restore `rngState`
+  for each move, so adding, removing or reordering any `gameRandom()` call breaks saved replays
+  and the parity tests. Cosmetic randomness (particles, bonus text tilt, starfield) uses `Math.random`
+  and must never draw from the game RNG.
+- **Keep the localStorage keys and the shape of their data**: `boxedIn_settings`, `boxedIn_colors`, `boxedIn_goals`,
+  `boxedin-replay`. Players' progress is stored there.
+- **Keep the replay JSON format** (`seed, settings, moves, snapshots, scores, rngStates, maxWindow`)
+  so that replays exported earlier still import.
+- **Parity** means that for the same seed, settings and moves, the refactor produces the same board snapshots, scores and
+  RNG states as the golden fixtures captured from the original (roadmap step 1.1).
+
+## Target architecture
+
+```
+index.html                 markup only
+src/
+  main.js                  wires all instances together; the only module that does
+  config.js                grid size, spacing, wall offset, timings, score values, speed map
+  core/                    PURE logic; runs in Node under Vitest
+    rng.js                 mulberry32, shuffle
+    cube.js                LogicalCube
+    adjacency.js           von Neumann/Moore swap rules, cross-face adjacency
+    board.js               board state, create, gravity/refill, settle, snapshot/restore
+    matching.js            findMatches, detectLineClears, wouldCreateMatch, pickSmartColor
+    shapes.js              shape catalog + classifyShape
+    scoring.js             bonus rules (boxed in, triple threat, smart move, line, panel)
+  game/
+    events.js              event names and payload docs; a tiny emitter
+    game-state.js          score, combo, selection, isProcessing
+    turn.js                swap → match → clear → gravity → repeat (owns the timers)
+    replay.js              move log, replay mode, import/export
+  persistence/             storage.js, settings.js, colors.js, progress.js (stats and discovered shapes)
+  audio/                   sound-manager.js, sound-defs.js
+  render/                  scene.js (renderer, lights, camera fit), cube-renderer.js,
+                           particles.js, starfield.js, cube-animation.js (per-frame lerp/scale)
+  ui/                      hud.js, bonus.js, toast.js, input.js, keyboard.js, debug.js,
+                           replay-bar.js, panels/{settings,effects,sounds,colors,collection,reset}.js
+  styles/                  CSS split by UI area, in the original's order so the cascade is unchanged
+tests/
+  unit/                    Vitest tests for core/
+  fixtures/                golden data captured from the original
+  e2e/                     Playwright tests: parity + smoke
+```
+
+Dependency rules:
+- `core/` has no DOM, WebGL, audio, localStorage, timers or `Math.random`. Its callers pass the RNG in.
+- `game/` runs the turn flow and its timers and **emits events**. It never touches the DOM
+  and never calls sound directly.
+- `render/`, `audio/`, `ui/` and the progress tracking subscribe to events. Nothing in `core/` or `game/` imports from them.
+
+## Domain cheat-sheet
+
+World position = `grid * 1.1 + 0.5`. Each wall sits at `-0.6` on its fixed axis.
+
+| Face  | Fixed coordinate   | Grid axes used   | Gravity pulls toward | Refill enters at |
+|-------|--------------------|------------------|----------------------|------------------|
+| left  | `gridX = -1`       | (gridY, gridZ)   | gridZ → 0            | far z            |
+| right | `gridZ = -1`       | (gridX, gridY)   | gridX → 0            | far x            |
+| floor | `gridY = -1`       | (gridX, gridZ)   | gridZ → 0            | far z            |
+
+- Cross-face edges: left/floor meet where `left.gridY=0` and `floor.gridX=0` (same z); right/floor meet where
+  `right.gridY=0` and `floor.gridZ=0` (same x); left/right meet where `left.gridZ=0` and `right.gridX=0` (same y).
+- Matching always uses 4-neighbor adjacency, including across edges. The swap mode setting (4-neighbor,
+  8-neighbor or free) only decides which swaps are legal.
+- Cube lifecycle: `matchPhase` 0 → 1 (highlight) → 2 (inflate) → `isDying` (shrink) → removed. Only cubes
+  with `matchPhase 0 && !isDying` count as being on the board.
+- `gameSpeed` scales every gameplay timeout (0.6 fast, 1.0 normal, 1.6 relaxed). Replay changes it temporarily.
+- `hasUserInteracted` stays false until the first click, so the auto-resolve at load (800 ms) neither scores nor
+  plays sounds. Replay playback (`replayAnimating`) records no stats.
+- The score on screen is the **lifetime** score, saved in the goals stats. It is not a per-game score.
+
+## Stack and commands
+
+- Vanilla JS with ES modules, built with Vite. Public functions carry JSDoc types. There is no TypeScript for now.
+- three.js is **pinned to 0.128.0** (the same version as the prototype's CDN r128) for all of Phase 1.
+- Vitest runs the unit tests and Playwright runs the parity and smoke tests.
+
+Commands (these exist once step 1.0 is done):
+- `npm run dev`: Vite dev server
+- `npm test`: Vitest (core logic and fixture parity)
+- `npm run test:e2e`: Playwright
+- `npm run build`: production bundle in `dist/`
+- `open original/boxed-in.html`: run the prototype for side-by-side comparison
+
+## Conventions
+
+- Keep modules small (about 300 lines at most) and use named exports. Add no new globals. The only exception is a dev-only
+  `window.__boxedIn` hook that Playwright uses.
+- Constants such as grid size, spacing, timings and score values live in `src/config.js`. Logic contains no magic numbers.
+- Text inserted into the DOM from data goes through `textContent`, or is escaped first.
