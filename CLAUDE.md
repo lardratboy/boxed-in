@@ -9,7 +9,8 @@ edge, and chain reactions build combos.
 
 - `original/boxed-in.html`: the prototype (build 0.9). It is one 4,000-line file that loads three.js r128 from a CDN.
   **It is frozen.** Never edit it. It is the reference that parity tests are checked against.
-- `src/`: the modular game, which grows during Phase 1.
+- `index.html` + `src/`: the game. `src/main.js` is the entry point and `src/styles/index.css` imports the CSS in cascade order.
+  `src/legacy.js` is the prototype's script, moved over unchanged. Phase 1 extracts modules from it until it is gone.
 - `docs/ROADMAP.md`: the work queue. It holds the phases, numbered steps with checkboxes, a backlog of bugs and ideas, and the decision log.
 
 ## How we work
@@ -110,15 +111,16 @@ World position = `grid * 1.1 + 0.5`. Each wall sits at `-0.6` on its fixed axis.
 - Vitest runs the unit tests and Playwright runs the parity and smoke tests.
 
 Commands (run `npx playwright install chromium` once per machine):
-- `npm run dev`: Vite dev server
+- `npm run dev`: Vite dev server. The game is at `/`; the original is at `/original/boxed-in.html`.
 - `npm test`: Vitest (core logic and fixture parity)
 - `npm run test:e2e`: Playwright: the smoke test plus parity against the golden fixtures (about 6 min).
-  For a quick run use `npx playwright test --grep s1000-c6`. To test a page other than the original, set
-  `PARITY_TARGET=/index.html`.
+  For a quick run use `npx playwright test --grep "s1000-c6|smoke"`. Parity tests `/index.html` by default;
+  `PARITY_TARGET=/original/boxed-in.html` re-checks the fixtures against the original. `smoke-game.spec.js` runs
+  a boot test and a UI tour (every panel, toggle and replay control) on both pages, and fails on any page error.
 - `npm run fixtures:capture`: regenerate `tests/fixtures/original/` from the original (about 3 min).
   The original is frozen, so this should never be needed. `-- --check` re-captures and compares instead of writing.
 - `npm run build`: production bundle in `dist/`
-- `open original/boxed-in.html`: run the prototype for side-by-side comparison
+- `open original/boxed-in.html`: run the prototype without a server (it loads three.js from a CDN)
 
 ## Conventions
 

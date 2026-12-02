@@ -1,0 +1,23 @@
+/* --- DEBUG BAR --- */
+#debug-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(0, 0, 0, 0.85);
+    border-top: 1px solid #444;
+    color: #0f0;
+    font-family: 'Courier New', monospace;
+    font-size: 11px;
+    padding: 4px 10px;
+    z-index: 200;
+    display: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+#debug-bar.active { display: block; }
+#debug-bar .debug-label { color: #888; }
+#debug-bar .debug-value { color: #0f0; }
+#debug-bar .debug-sep { color: #555; margin: 0 6px; }

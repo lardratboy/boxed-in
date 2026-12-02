@@ -1,0 +1,72 @@
+/* --- REPLAY BAR --- */
+#replay-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(0, 0, 0, 0.9);
+    border-top: 1px solid #ff00de;
+    padding: 8px 12px;
+    z-index: 150;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Orbitron', sans-serif;
+    pointer-events: auto;
+}
+#replay-bar.active { display: flex; }
+#replay-bar button {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #fff;
+    font-size: clamp(0.8rem, 2vw, 1rem);
+    padding: 4px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s;
+}
+#replay-bar button:hover { background: rgba(255, 0, 222, 0.3); }
+#replay-bar button:active { background: rgba(255, 0, 222, 0.5); }
+#replay-slider {
+    flex: 1;
+    min-width: 80px;
+    accent-color: #ff00de;
+    cursor: pointer;
+}
+#replay-label {
+    color: #aaa;
+    font-size: clamp(0.55rem, 1.4vw, 0.7rem);
+    white-space: nowrap;
+    min-width: 7em;
+    text-align: center;
+}
+#replay-exit {
+    color: #ff6b6b !important;
+    border-color: rgba(255, 107, 107, 0.4) !important;
+}
+#replay-speed {
+    color: #00ffcc !important;
+    border-color: rgba(0, 255, 204, 0.3) !important;
+    font-size: clamp(0.6rem, 1.5vw, 0.75rem) !important;
+    min-width: 2.5em;
+}
+#replay-play-from {
+    color: #ffd700 !important;
+    border-color: rgba(255, 215, 0, 0.4) !important;
+    font-size: clamp(0.55rem, 1.4vw, 0.7rem) !important;
+}
+#replay-move-indicator {
+    font-size: clamp(0.5rem, 1.2vw, 0.65rem);
+    color: #00ffcc;
+    text-align: center;
+    position: fixed;
+    bottom: 46px;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+    z-index: 150;
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+#replay-move-indicator.active { opacity: 1; }

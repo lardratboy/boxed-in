@@ -1,0 +1,44 @@
+/* --- MENU BUTTON --- */
+#menu-button {
+    position: absolute;
+    top: 15px;
+    right: 12px;
+    width: 48px;
+    height: 48px;
+    background: rgba(10, 10, 25, 0.8);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    padding: 12px;
+    transition: all 0.2s ease;
+    z-index: 20;
+}
+#menu-button:hover {
+    background: rgba(30, 30, 60, 0.9);
+    border-color: #00d4ff;
+    box-shadow: 0 0 15px rgba(0, 212, 255, 0.3);
+}
+#menu-button span {
+    display: block;
+    width: 22px;
+    height: 2px;
+    background: #00d4ff;
+    border-radius: 2px;
+    transition: all 0.3s ease;
+}
+#menu-button.open span:nth-child(1) {
+    transform: rotate(45deg) translate(5px, 5px);
+}
+#menu-button.open span:nth-child(2) {
+    opacity: 0;
+}
+#menu-button.open span:nth-child(3) {
+    transform: rotate(-45deg) translate(5px, -5px);
+}

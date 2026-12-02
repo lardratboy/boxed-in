@@ -11,7 +11,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: 'npm run dev -- --open=false',
-    url: 'http://localhost:5173/original/boxed-in.html',
+    url: 'http://localhost:5173/',
     reuseExistingServer: !process.env.CI,
   },
 });

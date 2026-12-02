@@ -1,0 +1,160 @@
+/* --- SETTINGS OVERLAY --- */
+#settings-overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    z-index: 15;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+#settings-overlay.visible { opacity: 1; pointer-events: auto; }
+
+#settings-panel {
+    width: min(90vw, 360px);
+    background: linear-gradient(135deg, #0d0d1a 0%, #080812 100%);
+    border: 1px solid #00d4ff;
+    border-radius: 16px;
+    box-shadow: 0 0 40px rgba(0, 212, 255, 0.2), inset 0 0 30px rgba(0,0,0,0.5);
+    padding: 0;
+    overflow: hidden;
+}
+
+#settings-header {
+    padding: 18px 20px;
+    border-bottom: 1px solid rgba(0, 212, 255, 0.3);
+}
+#settings-header h2 {
+    margin: 0;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.1rem;
+    color: #00d4ff;
+    text-shadow: 0 0 10px #00d4ff;
+    letter-spacing: 2px;
+}
+
+#settings-content {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: calc(80vh - 60px);
+    overflow-y: auto;
+}
+
+.settings-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+.settings-row:last-child { border-bottom: none; }
+
+.settings-label {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.9rem;
+    color: #aaa;
+    flex-shrink: 0;
+}
+
+.settings-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 155px;
+    justify-content: flex-end;
+}
+
+.settings-button {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    padding: 10px 12px;
+    font-family: 'Exo 2', sans-serif;
+    font-weight: 600;
+    font-size: 0.85rem;
+    border-radius: 8px;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: all 0.2s ease;
+    width: 100%;
+    text-align: center;
+}
+
+.settings-controls .settings-button {
+    flex: 1;
+}
+.settings-button:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: #fff;
+}
+.settings-button:active { transform: scale(0.97); }
+
+/* Button accent colors */
+.settings-button[data-setting="symbols"] { border-color: #00d4ff; color: #00d4ff; }
+.settings-button[data-setting="swap"] { border-color: #ff6b6b; color: #ff6b6b; }
+.settings-button[data-setting="swap"].moore-mode { border-color: #ff9f00; color: #ff9f00; }
+.settings-button[data-setting="swap"].free-mode { border-color: #00ff88; color: #00ff88; }
+.settings-button[data-setting="sound"] { border-color: #ff66cc; color: #ff66cc; }
+.settings-button[data-setting="sound"].muted { border-color: #555; color: #555; }
+.settings-button[data-setting="match"] { border-color: #88dd00; color: #88dd00; }
+.settings-button[data-setting="match"].match-4 { border-color: #ffaa00; color: #ffaa00; }
+.settings-button[data-setting="match"].match-5 { border-color: #ff4444; color: #ff4444; }
+.settings-button[data-setting="colors"] { border-color: #00ddff; color: #00ddff; }
+.settings-button[data-setting="flair"] { border-color: #ff66ff; color: #ff66ff; }
+.settings-button[data-setting="flair"].disabled { border-color: #555; color: #555; }
+
+#settings-goals-btn {
+    margin-top: 10px;
+    width: 100%;
+    background: rgba(153, 102, 255, 0.1);
+    border: 1px solid #9966ff;
+    color: #bb99ff;
+    padding: 14px;
+    font-size: 1rem;
+}
+#settings-goals-btn:hover {
+    background: rgba(153, 102, 255, 0.2);
+    box-shadow: 0 0 15px rgba(153, 102, 255, 0.3);
+}
+
+#settings-replay-btn {
+    margin-top: 10px;
+    width: 100%;
+    background: rgba(255, 0, 222, 0.1);
+    border: 1px solid #ff00de;
+    color: #ff88ee;
+    padding: 14px;
+    font-size: 1rem;
+}
+#settings-replay-btn:hover {
+    background: rgba(255, 0, 222, 0.2);
+    box-shadow: 0 0 15px rgba(255, 0, 222, 0.3);
+}
+
+#settings-colors-btn {
+    background: rgba(0, 221, 255, 0.15);
+    border: 1px solid #00aacc;
+    color: #00ddff;
+    padding: 10px 8px;
+    font-size: 0.85rem;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: 'Exo 2', sans-serif;
+    font-weight: 600;
+    transition: all 0.2s;
+    flex-shrink: 0;
+    width: 40px;
+}
+#settings-colors-btn:hover {
+    background: rgba(0, 221, 255, 0.3);
+    box-shadow: 0 0 10px rgba(0, 221, 255, 0.3);
+}

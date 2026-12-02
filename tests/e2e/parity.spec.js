@@ -8,10 +8,10 @@ import { loadGame, playMove, prepareGame, readProgress, readState, useOfflineAss
  * scripts/capture-fixtures.js) and require the same board, score, RNG state and combo
  * level after every move, and the same shape counts and stats at the end.
  *
- * PARITY_TARGET selects the page under test. It defaults to the original, which checks
- * that the fixtures are reproducible; from step 1.2 it is the refactored game.
+ * PARITY_TARGET selects the page under test. It defaults to the refactored game;
+ * set PARITY_TARGET=/original/boxed-in.html to check that the fixtures still reproduce.
  */
-const TARGET = process.env.PARITY_TARGET ?? '/original/boxed-in.html';
+const TARGET = process.env.PARITY_TARGET ?? '/index.html';
 const FIXTURE_DIR = fileURLToPath(new URL('../fixtures/original/', import.meta.url));
 
 const fixtures = readdirSync(FIXTURE_DIR)

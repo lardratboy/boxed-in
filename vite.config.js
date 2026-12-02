@@ -1,19 +1,16 @@
 import { defineConfig } from 'vite';
 
-// Phase 1 / step 1.0: the only page is the frozen prototype.
-// Step 1.2 adds index.html + src/ and switches the entry over.
-const ENTRY = 'original/boxed-in.html';
-
+// Entry: index.html → src/main.js. The frozen prototype is still served in dev at
+// /original/boxed-in.html, for side-by-side comparison and the parity tests.
 export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    open: `/${ENTRY}`,
+    open: '/',
   },
   build: {
-    rollupOptions: {
-      input: ENTRY,
-    },
+    // three.js r128 is now bundled (~550 kB minified) instead of loaded from a CDN.
+    chunkSizeWarningLimit: 700,
   },
   test: {
     include: ['tests/unit/**/*.test.js'],
