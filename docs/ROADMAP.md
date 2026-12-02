@@ -32,7 +32,7 @@ until `legacy.js` is gone.
 - [x] **1.7 `game/`**: the event emitter, game state, the turn flow and `core/scoring.js`. The turn flow emits events
       and no longer calls the DOM or sound directly.
 - [x] **1.8 `audio/`**: the sound manager and sound definitions, driven by events.
-- [ ] **1.9 `render/`**: scene, lights, camera fit, cube renderer, particles, starfield and per-frame cube animation.
+- [x] **1.9 `render/`**: scene, lights, camera fit, cube renderer, particles, starfield and per-frame cube animation.
 - [ ] **1.10 `ui/`**: HUD, bonus popups, toast, input and raycasting, keyboard, debug bar and every panel.
 - [ ] **1.11 Replay**: `game/replay.js` and `ui/replay-bar.js`. An exported replay from the original must still import.
 - [ ] **1.12 Remove `legacy.js`.** After this, `main.js` only wires modules together. Pass full parity, run the playtest checklist below, and tag
@@ -98,6 +98,8 @@ Candidate work:
 - **Sound previews are cut short while sound is off.** `preview()` turns the master switch on only for the duration of the call, so
   notes that a recipe schedules for later stay silent. With Settings > Sound off, Match, Explode, Boxed In, Smart Move and Goal
   Discovered preview nothing, and the others play only their first note. Confirmed in the browser on both pages in 1.8.
+- **Particles keep the colors from page load.** Particle bursts take their color from `colorMap`, a copy made at startup, while cube
+  textures read the live color settings. After the Colors panel changes a color, its particles stay the old color until a reload.
 - To investigate: changing the color count while a chain is still resolving calls `initBoard()` while
   `processMatches` timers are still pending.
 
@@ -216,6 +218,26 @@ Candidate work:
     call sound. UI clicks, panel previews and the toast jingle still call the synth directly; those calls move with `ui/` in 1.10.
 - 2026-12-02 (1.8): `connectSounds` must subscribe before `trackProgress`. A shape discovered in a round plays its jingle from the progress
   listener, and the original played the match sound first. Both files note this.
+- 2026-12-02 (1.9): `render/` is split into five modules. Each is the original code moved verbatim, with its globals passed in:
+  - `scene.js`: `createStage` (scene, camera, renderer, lights), `getBoardBounds` and `fitCameraToBoard(camera, w, h)`.
+  - `cube-renderer.js`: `InstancedCubeRenderer` and `createColorTexture`. The colors in play, the color lookup, effects and the clock are injected.
+  - `particles.js`: `ParticlePool`, plus `connectParticles` for `CUBE_POP` events.
+  - `starfield.js`: the starfield generator and `rotateStarfield`.
+  - `cube-animation.js`: `CubeAnimator`, the per-frame cube loop from `animate()`.
+
+  `Math.random` (cosmetic only) is injectable for tests. `COLOR_LETTERS` and `COLOR_NUMBERS` moved to `config.js`. `animate()` in
+  `legacy.js` now only calls the modules.
+- 2026-12-02 (1.9): `settingsManager` and `flairSettings` are now created before the three.js stage, because the particle pool and cube
+  renderer keep a reference to `flairSettings` and read it live. Both are plain data read from localStorage. The three.js objects are
+  created in the original order, so the scene's children keep their order.
+- 2026-12-02 (1.9): Evidence of parity:
+  - `tests/unit/render.test.js` runs each module against the original's code on real three.js r128 in Node: textures by their canvas
+    call log, the starfield geometry, 400 frames of particles, 200 frames of instance matrices, flash, cursor and raycast lookup, the
+    camera fit at 9 screen sizes, and 400 frames of `animate()` against `CubeAnimator`.
+  - New permanent e2e test `tests/e2e/render-parity.spec.js`: on both pages, Math.random is seeded, frames are stepped by the test, and
+    the WebGL buffer is read in the task that drew it. It requires identical pixels in 17 frames per variant, covering mid-slide refills,
+    particles, the selection cursor and two window resizes. The original reproduces its own frames exactly under this harness. A planted
+    cursor-scale bug made it fail.
 - 2026-12-02 (1.8): Evidence of parity:
   - `tests/unit/sound.test.js` runs the original `RetroSoundManager` class and ours on a fake `AudioContext`, which logs every node, parameter
     call and time. It compares every public call and every preview, with the context running or suspended, the master switch on or off,

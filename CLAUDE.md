@@ -130,6 +130,7 @@ Commands (run `npx playwright install chromium` once per machine):
   For a quick run use `npx playwright test --grep "s1000-c6|smoke"`. Parity tests `/index.html` by default;
   `PARITY_TARGET=/original/boxed-in.html` re-checks the fixtures against the original. `smoke-game.spec.js` runs
   a boot test and a UI tour (every panel, toggle and replay control) on both pages, and fails on any page error.
+  `render-parity.spec.js` requires the refactor to draw the same pixels as the original (deterministic frames, seeded `Math.random`).
 - `npm run fixtures:capture`: regenerate `tests/fixtures/original/` from the original (about 3 min).
   The original is frozen, so this should never be needed. `-- --check` re-captures and compares instead of writing.
 - `npm run build`: production bundle in `dist/`

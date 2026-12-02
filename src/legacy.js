@@ -3,7 +3,7 @@
 // is gone; see docs/ROADMAP.md. What remains is the original code, unchanged apart from
 // using the extracted modules, plus the dev-only test hook at the bottom.
 import * as THREE from 'three';
-import { COLOR_KEYS, GRID_SIZE, SPACING, OFFSET, WALL_POS, SPEED_MAP } from './config.js';
+import { SPEED_MAP, COLOR_LETTERS } from './config.js';
 import { Board } from './core/board.js';
 import { Emitter, EVENTS } from './game/events.js';
 import { GameState } from './game/game-state.js';
@@ -16,6 +16,11 @@ import { trackProgress } from './persistence/track-progress.js';
 import { RetroSoundManager } from './audio/sound-manager.js';
 import { SOUND_DEFS } from './audio/sound-defs.js';
 import { connectSounds } from './audio/game-sounds.js';
+import { createStage, fitCameraToBoard } from './render/scene.js';
+import { ParticlePool, connectParticles } from './render/particles.js';
+import { createEnhancedStarfield, rotateStarfield } from './render/starfield.js';
+import { InstancedCubeRenderer } from './render/cube-renderer.js';
+import { CubeAnimator } from './render/cube-animation.js';
 
 // Sound effects: audio/ (driven by turn events; UI clicks call it directly)
 const soundManager = new RetroSoundManager();
@@ -107,283 +112,35 @@ class GoalsManager extends Progress {
 const goalsManager = new GoalsManager();
 
 // ============================================
-// PARTICLE POOL (Object Pooling)
+// SETTINGS & EFFECTS (read by the render modules below)
 // ============================================
-class ParticlePool {
-    constructor(scene, maxParticles = 800) {
-        this.maxParticles = maxParticles;
-        this.scene = scene;
-        this.activeCount = 0;
-        
-        // Structure of Arrays (SoA) for better memory locality
-        this.positions = new Float32Array(maxParticles * 3);
-        this.velocities = new Float32Array(maxParticles * 3);
-        this.colors = new Float32Array(maxParticles * 3);
-        this.lifes = new Float32Array(maxParticles);
-        
-        // Active indices tracking
-        this.activeIndices = new Int16Array(maxParticles);
-        this.activeCount = 0;
-        
-        // Geometry
-        this.geometry = new THREE.BufferGeometry();
-        this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
-        this.geometry.setAttribute('color', new THREE.BufferAttribute(this.colors, 3));
-        
-        // Material
-        this.material = new THREE.PointsMaterial({
-            size: 0.15,
-            vertexColors: true,
-            transparent: true,
-            opacity: 0.9,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false
-        });
-        
-        this.points = new THREE.Points(this.geometry, this.material);
-        this.points.frustumCulled = false;
-        scene.add(this.points);
-        
-        // Initialize pool indices
-        this.nextFree = 0; // Simple ring buffer approach for spawning
-    }
-    
-    spawn(pos, colorHex) {
-        const color = new THREE.Color(colorHex);
-        
-        // Find a free slot (simple ring buffer overwrite if full)
-        const idx = this.nextFree;
-        this.nextFree = (this.nextFree + 1) % this.maxParticles;
-        
-        // If this slot was inactive, add it to active list
-        if (this.lifes[idx] <= 0) {
-            this.activeIndices[this.activeCount] = idx;
-            this.activeCount++;
-        }
-        
-        // Reset particle data
-        this.positions[idx * 3] = pos.x;
-        this.positions[idx * 3 + 1] = pos.y;
-        this.positions[idx * 3 + 2] = pos.z;
-        
-        this.velocities[idx * 3] = (Math.random() - 0.5) * 0.25;
-        this.velocities[idx * 3 + 1] = (Math.random() - 0.5) * 0.25;
-        this.velocities[idx * 3 + 2] = (Math.random() - 0.5) * 0.25;
-        
-        this.colors[idx * 3] = color.r;
-        this.colors[idx * 3 + 1] = color.g;
-        this.colors[idx * 3 + 2] = color.b;
-        
-        this.lifes[idx] = 1.0;
-    }
-    
-    explode(pos, colorHex, densityOverride) {
-        const counts = { low: 5, normal: 12, high: 22 };
-        const count = densityOverride || counts[flairSettings.particleDensity] || 12;
-        for (let i = 0; i < count; i++) {
-            this.spawn(pos, colorHex);
-        }
-    }
-    
-    update() {
-        if (this.activeCount === 0) {
-            this.points.visible = false;
-            return;
-        }
-        this.points.visible = true;
-        
-        let newActiveCount = 0;
-        
-        // Iterate only through active particles
-        for (let i = 0; i < this.activeCount; i++) {
-            const idx = this.activeIndices[i];
-            
-            if (this.lifes[idx] > 0) {
-                // Update physics
-                this.positions[idx * 3] += this.velocities[idx * 3];
-                this.positions[idx * 3 + 1] += this.velocities[idx * 3 + 1];
-                this.positions[idx * 3 + 2] += this.velocities[idx * 3 + 2];
-                this.velocities[idx * 3 + 1] -= 0.003; // Gravity
-                
-                this.lifes[idx] -= 0.025;
-                
-                // Keep in active list
-                this.activeIndices[newActiveCount] = idx;
-                newActiveCount++;
-            } else {
-                // Move far away to hide
-                this.positions[idx * 3] = 9999;
-            }
-        }
-        
-        this.activeCount = newActiveCount;
-        this.geometry.attributes.position.needsUpdate = true;
-        this.geometry.attributes.color.needsUpdate = true;
-    }
-}
+const settingsManager = new SettingsManager();
+
+const flairSettings = {
+    enabled: settingsManager.get('flairEnabled'),
+    spinningCubes: settingsManager.get('flairSpinningCubes'),
+    particleDensity: settingsManager.get('flairParticleDensity'),
+    gameSpeed: settingsManager.get('flairGameSpeed'),
+    textPopups: settingsManager.get('flairTextPopups'),
+    starfield: settingsManager.get('flairStarfield'),
+    matchFlash: settingsManager.get('flairMatchFlash')
+};
 
 // ============================================
-// THREE.JS SETUP
+// THREE.JS STAGE (render/)
 // ============================================
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
-camera.position.set(16, 16, 16);
-camera.lookAt(0, 0, 0);
-
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const { scene, camera, renderer } = createStage({
+    width: window.innerWidth, height: window.innerHeight, pixelRatio: window.devicePixelRatio,
+});
 document.body.appendChild(renderer.domElement);
-
-// ============================================
-// LIGHTING SETUP WITH SHADOWS
-// ============================================
-
-// Reduced ambient light to make shadows more visible
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
-scene.add(ambientLight);
-
-// Main directional light (from camera direction - top-right-front)
-const mainLight = new THREE.DirectionalLight(0xffffff, 0.7);
-mainLight.position.set(15, 20, 15);
-mainLight.castShadow = true;
-mainLight.shadow.mapSize.width = 2048;
-mainLight.shadow.mapSize.height = 2048;
-mainLight.shadow.camera.near = 1;
-mainLight.shadow.camera.far = 50;
-mainLight.shadow.camera.left = -15;
-mainLight.shadow.camera.right = 15;
-mainLight.shadow.camera.top = 15;
-mainLight.shadow.camera.bottom = -15;
-mainLight.shadow.bias = -0.001;
-mainLight.shadow.radius = 2;
-scene.add(mainLight);
-
-// Fill light from opposite side (softer)
-const fillLight = new THREE.DirectionalLight(0x4488ff, 0.3);
-fillLight.position.set(-10, 5, -10);
-scene.add(fillLight);
-
-// Rim light from below for depth
-const rimLight = new THREE.DirectionalLight(0xff88ff, 0.15);
-rimLight.position.set(0, -10, 0);
-scene.add(rimLight);
-
-// ============================================
-
-// Starfield Generator
-function createStarTexture() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 32; canvas.height = 32;
-    const ctx = canvas.getContext('2d');
-    const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-    grad.addColorStop(0.2, 'rgba(255, 255, 255, 0.8)');
-    grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.2)');
-    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 32, 32);
-    return new THREE.CanvasTexture(canvas);
-}
-
-function createEnhancedStarfield() {
-    const group = new THREE.Group();
-    const texture = createStarTexture();
-    const layers = [
-        { count: 1200, baseSize: 1.0, sizeVar: 1.5, speed: 0.00015, radius: 55, color: 0xffffff },
-        { count: 600, baseSize: 2.0, sizeVar: 2.5, speed: 0.0003, radius: 45, color: 0x88ccff },
-        { count: 150, baseSize: 3.5, sizeVar: 4.0, speed: 0.0005, radius: 35, color: 0xffddaa }
-    ];
-    const vertexShader = `
-        attribute float size; attribute vec3 customColor; varying vec3 vColor;
-        void main() { vColor = customColor; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * (300.0 / -mvPosition.z); gl_Position = projectionMatrix * mvPosition; }
-    `;
-    const fragmentShader = `
-        uniform sampler2D uTexture; varying vec3 vColor;
-        void main() { vec4 texColor = texture2D(uTexture, gl_PointCoord); gl_FragColor = vec4(vColor, 1.0) * texColor; gl_FragColor.rgb *= gl_FragColor.a; }
-    `;
-    layers.forEach(layer => {
-        const geo = new THREE.BufferGeometry();
-        const positions = [], colors = [], sizes = [];
-        for (let i = 0; i < layer.count; i++) {
-            const r = layer.radius + Math.random() * 25, theta = Math.random() * Math.PI * 2, phi = Math.acos(2 * Math.random() - 1);
-            positions.push(r * Math.sin(phi) * Math.cos(theta), r * Math.sin(phi) * Math.sin(theta), r * Math.cos(phi));
-            const c = new THREE.Color(layer.color);
-            c.offsetHSL(0, 0, (Math.random() - 0.5) * 0.2);
-            colors.push(c.r, c.g, c.b);
-            sizes.push(layer.baseSize + Math.random() * layer.sizeVar);
-        }
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-        geo.setAttribute('customColor', new THREE.Float32BufferAttribute(colors, 3));
-        geo.setAttribute('size', new THREE.Float32BufferAttribute(sizes, 1));
-        const mat = new THREE.ShaderMaterial({ uniforms: { uTexture: { value: texture } }, vertexShader, fragmentShader, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-        const points = new THREE.Points(geo, mat);
-        points.userData = { speed: layer.speed };
-        group.add(points);
-    });
-    return group;
-}
 
 const starfield = createEnhancedStarfield();
 scene.add(starfield);
 
-const particles = new ParticlePool(scene);
+const particles = new ParticlePool(scene, 800, { effects: flairSettings });
 
-// ============================================
-// CAMERA FIT
-// ============================================
-const SCREEN_BORDER = 10;
-const cameraDirection = new THREE.Vector3(1, 1, 1).normalize();
-
-function getBoardBounds() {
-    const min = WALL_POS, max = GRID_SIZE * SPACING + OFFSET;
-    return { min: new THREE.Vector3(min, min, min), max: new THREE.Vector3(max, max, max) };
-}
-
-const boardBounds = getBoardBounds();
-const cameraTarget = new THREE.Vector3().addVectors(boardBounds.min, boardBounds.max).multiplyScalar(0.5);
-
-function fitCameraToBoard() {
-    const bounds = getBoardBounds();
-    const sw = window.innerWidth, sh = window.innerHeight;
-    camera.aspect = sw / sh;
-    camera.updateProjectionMatrix();
-    const safeLeft = SCREEN_BORDER, safeRight = sw - SCREEN_BORDER;
-    const topPad = Math.min(100, sh * 0.12), safeTop = SCREEN_BORDER + topPad, safeBottom = sh - SCREEN_BORDER;
-    
-    // Corners of bounding box
-    const corners = [
-        new THREE.Vector3(bounds.min.x, bounds.min.y, bounds.min.z), new THREE.Vector3(bounds.min.x, bounds.min.y, bounds.max.z),
-        new THREE.Vector3(bounds.min.x, bounds.max.y, bounds.min.z), new THREE.Vector3(bounds.min.x, bounds.max.y, bounds.max.z),
-        new THREE.Vector3(bounds.max.x, bounds.min.y, bounds.min.z), new THREE.Vector3(bounds.max.x, bounds.min.y, bounds.max.z),
-        new THREE.Vector3(bounds.max.x, bounds.max.y, bounds.min.z), new THREE.Vector3(bounds.max.x, bounds.max.y, bounds.max.z),
-    ];
-    
-    let minDist = 5, maxDist = 50, distance;
-    for (let i = 0; i < 20; i++) {
-        distance = (minDist + maxDist) / 2;
-        camera.position.copy(cameraDirection).multiplyScalar(distance).add(cameraTarget);
-        camera.lookAt(cameraTarget);
-        camera.updateMatrixWorld();
-        camera.updateProjectionMatrix();
-        let sMinX = Infinity, sMaxX = -Infinity, sMinY = Infinity, sMaxY = -Infinity;
-        corners.forEach(c => {
-            const p = c.clone().project(camera);
-            const sx = (p.x + 1) / 2 * sw, sy = (-p.y + 1) / 2 * sh;
-            sMinX = Math.min(sMinX, sx); sMaxX = Math.max(sMaxX, sx); sMinY = Math.min(sMinY, sy); sMaxY = Math.max(sMaxY, sy);
-        });
-        if (sMinX >= safeLeft && sMaxX <= safeRight && sMinY >= safeTop && sMaxY <= safeBottom) maxDist = distance;
-        else minDist = distance;
-    }
-    distance = maxDist * 1.01;
-    camera.position.copy(cameraDirection).multiplyScalar(distance).add(cameraTarget);
-    camera.lookAt(cameraTarget);
-    camera.updateMatrixWorld();
-}
-
-setTimeout(fitCameraToBoard, 0);
+const fitCamera = () => fitCameraToBoard(camera, window.innerWidth, window.innerHeight);
+setTimeout(fitCamera, 0);
 
 // ============================================
 // GAME DATA & RENDERER
@@ -401,177 +158,16 @@ const colorManager = new ColorManager();
 const colorMap = colorManager.getColorMap();
 const allColorKeys = Object.keys(colorMap);
 
-// ============================================
-// SETTINGS MANAGER - Persists game preferences
-// ============================================
-
-const settingsManager = new SettingsManager();
-
 // Initialize from saved settings
 let colorCount = settingsManager.get('colorCount');
 let activeColorKeys = allColorKeys.slice(0, colorCount);
 
-const colorNumbers = { red: '1', green: '2', blue: '3', yellow: '4', magenta: '5', orange: '6', gray: '7', cyan: '8' };
-const colorLetters = { red: 'A', green: 'B', blue: 'C', yellow: 'D', magenta: 'E', orange: 'F', gray: 'G', cyan: 'H' };
-
-// Texture Generation
-function createColorTexture(colorKey, hexColor, useNumbers = false) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 128; canvas.height = 128;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#' + hexColor.toString(16).padStart(6, '0');
-    ctx.fillRect(0, 0, 128, 128);
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-    ctx.lineWidth = 18;
-    ctx.strokeRect(2, 2, 124, 124);
-    const sym = useNumbers ? colorNumbers[colorKey] : colorLetters[colorKey];
-    ctx.font = 'bold 80px Orbitron, Arial';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.strokeStyle = '#000'; ctx.lineWidth = 6;
-    ctx.strokeText(sym, 64, 66);
-    ctx.fillStyle = '#fff'; ctx.fillText(sym, 64, 66);
-    return new THREE.CanvasTexture(canvas);
-}
-
-// Instanced Renderer
-class InstancedCubeRenderer {
-    constructor(scene) {
-        this.scene = scene;
-        this.meshes = {}; // Map<colorKey, InstancedMesh>
-        this.geometry = new THREE.BoxGeometry(1, 1, 1);
-        this.dummy = new THREE.Object3D();
-        this.maxInstances = 150; // Safety buffer
-        this.instanceLookup = {}; // Map<colorKey, Map<instanceId, LogicalCube>>
-        
-        // Selection Cursor (Single mesh)
-        const edges = new THREE.EdgesGeometry(this.geometry);
-        this.cursor = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x00ffff, linewidth: 2, transparent: true, opacity: 0.8 }));
-        this.cursor.visible = false;
-        
-        // Add a glow mesh inside cursor
-        const glowGeo = new THREE.BoxGeometry(1.05, 1.05, 1.05);
-        const glowMat = new THREE.MeshBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.2, depthWrite: false });
-        this.cursorGlow = new THREE.Mesh(glowGeo, glowMat);
-        this.cursor.add(this.cursorGlow);
-        
-        this.scene.add(this.cursor);
-        
-        // Flash overlay for matched cubes — additive white glow
-        const flashMat = new THREE.MeshBasicMaterial({
-            color: 0xffffff,
-            transparent: true,
-            opacity: 0.35,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false
-        });
-        this.flashMesh = new THREE.InstancedMesh(this.geometry, flashMat, this.maxInstances);
-        this.flashMesh.frustumCulled = false;
-        this.flashMesh.renderOrder = 1; // Render after regular cubes
-        this.scene.add(this.flashMesh);
-        
-        this.updateTextures(false);
-    }
-
-    updateTextures(useNumbers) {
-        // Clear existing meshes
-        Object.values(this.meshes).forEach(mesh => this.scene.remove(mesh));
-        this.meshes = {};
-
-        // Create new meshes for current active colors
-        activeColorKeys.forEach(key => {
-            const tex = createColorTexture(key, colorManager.getColor(key), useNumbers);
-            const mat = new THREE.MeshPhongMaterial({ map: tex, shininess: 100 });
-            const mesh = new THREE.InstancedMesh(this.geometry, mat, this.maxInstances);
-            mesh.userData = { colorKey: key }; // Identifier for raycasting
-            mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-            this.scene.add(mesh);
-            this.meshes[key] = mesh;
-        });
-    }
-
-    render(logicalCubes) {
-        // Reset counts
-        Object.values(this.meshes).forEach(mesh => mesh.count = 0);
-        this.instanceLookup = {}; // Reset lookup map
-        
-        activeColorKeys.forEach(k => this.instanceLookup[k] = {});
-
-        logicalCubes.forEach(cube => {
-            if (cube.isDying && cube.scale <= 0.05) return; // Skip invisible
-
-            const mesh = this.meshes[cube.colorKey];
-            if (!mesh) return; // Should not happen unless color removed mid-game
-
-            const idx = mesh.count;
-            
-            this.dummy.position.copy(cube.position);
-            this.dummy.rotation.set(0, cube.rotationY, 0);
-            this.dummy.scale.setScalar(cube.scale);
-            this.dummy.updateMatrix();
-
-            mesh.setMatrixAt(idx, this.dummy.matrix);
-            
-            // Map visual instance back to logical cube for raycasting
-            this.instanceLookup[cube.colorKey][idx] = cube;
-
-            mesh.count++;
-        });
-
-        Object.values(this.meshes).forEach(mesh => {
-            mesh.instanceMatrix.needsUpdate = true;
-        });
-        
-        // Flash overlay for matched/dying cubes
-        this.flashMesh.count = 0;
-        if (flairSettings.matchFlash) {
-            const flashPulse = Math.sin(performance.now() * 0.013) * 0.5 + 0.5; // ~2Hz
-            this.flashMesh.material.opacity = 0.15 + 0.25 * flashPulse;
-            
-            logicalCubes.forEach(cube => {
-                if ((cube.matchPhase > 0 || cube.isDying) && cube.scale > 0.05) {
-                    const fi = this.flashMesh.count;
-                    this.dummy.position.copy(cube.position);
-                    this.dummy.rotation.set(0, cube.rotationY, 0);
-                    this.dummy.scale.setScalar(cube.scale * 1.02); // Slightly larger
-                    this.dummy.updateMatrix();
-                    this.flashMesh.setMatrixAt(fi, this.dummy.matrix);
-                    this.flashMesh.count++;
-                }
-            });
-            if (this.flashMesh.count > 0) this.flashMesh.instanceMatrix.needsUpdate = true;
-        }
-        
-        // Update cursor
-        const selected = logicalCubes.find(c => c.isSelected);
-        if (selected) {
-            this.cursor.visible = true;
-            this.cursor.position.copy(selected.position);
-            // Pulse effect
-            const pulse = 0.4 + 0.3 * Math.sin(performance.now() * 0.008);
-            this.cursorGlow.material.opacity = pulse;
-            this.cursor.scale.setScalar(1.15); // Match logic
-        } else {
-            this.cursor.visible = false;
-        }
-    }
-    
-    getCubeFromIntersect(intersect) {
-        const colorKey = intersect.object.userData.colorKey;
-        const instanceId = intersect.instanceId;
-        if (this.instanceLookup[colorKey]) {
-            return this.instanceLookup[colorKey][instanceId];
-        }
-        return null;
-    }
-    
-    getInteractableMeshes() {
-        return Object.values(this.meshes);
-    }
-}
-
-const cubeRenderer = new InstancedCubeRenderer(scene);
+// Cubes (render/cube-renderer.js): reads the colors in play and their hex live
+const cubeRenderer = new InstancedCubeRenderer(scene, {
+    colorKeys: () => activeColorKeys,
+    getColor: key => colorManager.getColor(key),
+    effects: flairSettings,
+});
 
 // ============================================
 // GAME LOGIC
@@ -582,16 +178,6 @@ let minMatchSize = settingsManager.get('minMatchSize');
 state.score = goalsManager.data.stats.lifetimeScore || 0;
 let displayedScore = state.score;
 let scoreAnimationId = null;
-
-const flairSettings = {
-    enabled: settingsManager.get('flairEnabled'),
-    spinningCubes: settingsManager.get('flairSpinningCubes'),
-    particleDensity: settingsManager.get('flairParticleDensity'),
-    gameSpeed: settingsManager.get('flairGameSpeed'),
-    textPopups: settingsManager.get('flairTextPopups'),
-    starfield: settingsManager.get('flairStarfield'),
-    matchFlash: settingsManager.get('flairMatchFlash')
-};
 
 // Apply gameSpeed from flair setting
 state.gameSpeed = SPEED_MAP[flairSettings.gameSpeed] || 1.0;
@@ -999,7 +585,7 @@ document.getElementById('score').textContent = `Score: ${state.score.toLocaleStr
 // Turn flow (game/turn.js). The swap mode is read live, as the Settings panel changes it.
 const turn = new Turn({ board, state, events, rules: { get swapMode() { return swapMode; } } });
 
-// Turn events -> sound (audio/game-sounds.js), then DOM (these listeners move to ui/ in 1.10)
+// Turn events -> sound (audio/), particles (render/), then DOM (these listeners move to ui/ in 1.10)
 connectSounds(events, soundManager);
 
 events.on(EVENTS.SWAP, ({ c1, c2, interacted, replaying }) => {
@@ -1032,9 +618,7 @@ events.on(EVENTS.ROUND, ({ comboLevel, cubesCleared, comboCubesTotal, interacted
     if (comboLevel > 1) throbComboDisplay(comboLevel);
 });
 
-events.on(EVENTS.CUBE_POP, ({ cube }) => {
-    particles.explode(cube.position, colorMap[cube.colorKey]);
-});
+connectParticles(events, particles, key => colorMap[key]);
 
 events.on(EVENTS.SCORE, ({ score }) => animateScore(score));
 
@@ -1559,67 +1143,25 @@ window.addEventListener('mousemove', e => {
 });
 
 // Animation Loop
-let globalRotationPhase = 0;
-const ROTATION_SPEED = 0.12;
+const cubeAnimator = new CubeAnimator(flairSettings);
 
 function animate() {
     requestAnimationFrame(animate);
     
-    globalRotationPhase += ROTATION_SPEED;
-    if (globalRotationPhase > Math.PI * 2) globalRotationPhase -= Math.PI * 2;
-    
     // Update Logical Cubes
-    const now = performance.now();
-    board.cubes.forEach(cube => {
-        // Subtle scale pulse for matched/dying cubes
-        if (cube.matchPhase > 0 || cube.isDying) {
-            const flash = Math.sin(now * 0.013) * 0.5 + 0.5; // ~2Hz pulse, 0–1
-            
-            if (cube.isDying) {
-                // Shrink while pulsing
-                cube.scale = Math.max(0, cube.scale - 0.08);
-                if (cube.scale > 0.05) {
-                    cube.scale *= (0.95 + 0.05 * flash);
-                }
-            } else if (cube.matchPhase === 2) {
-                // Inflate — quick puff
-                cube.scale += (1.2 - cube.scale) * 0.3;
-            } else {
-                // Phase 1: Subtle pulsing highlight — 0.95 to 1.05
-                cube.scale = 0.95 + 0.1 * flash;
-            }
-        } else {
-            // Position Lerp
-            cube.position.lerp(cube.targetPos, 0.12);
-            
-            // Flair Rotation logic
-            if (flairSettings.spinningCubes) {
-                const dist = cube.position.distanceTo(cube.targetPos);
-                if (dist > 0.05) {
-                    cube.rotationY = globalRotationPhase;
-                } else {
-                    // Snap back to 0
-                    let r = cube.rotationY;
-                    while (r > Math.PI) r -= Math.PI*2; while (r < -Math.PI) r += Math.PI*2;
-                    cube.rotationY = r * 0.85;
-                }
-            } else {
-                cube.rotationY *= 0.85;
-            }
-        }
-    });
+    cubeAnimator.step(board.cubes, performance.now());
 
     // Render Instanced Meshes
     cubeRenderer.render(board.cubes);
     
     // Particles & Starfield
     particles.update();
-    if (starfield.visible) starfield.children.forEach(l => { l.rotation.y += (l.userData.speed || 0.0003); l.rotation.x += (l.userData.speed||0)*0.3; });
+    if (starfield.visible) rotateStarfield(starfield);
     
     renderer.render(scene, camera);
 }
 
-window.addEventListener('resize', () => { renderer.setSize(window.innerWidth, window.innerHeight); fitCameraToBoard(); });
+window.addEventListener('resize', () => { renderer.setSize(window.innerWidth, window.innerHeight); fitCamera(); });
 
 // Goals Panel & Color Panel logic (Simplified for brevity but functional)
 setupButton('settings-goals-btn', () => { state.select(null); goalsManager.renderPanel(currentGoalSort); document.getElementById('goals-overlay').classList.add('visible'); document.getElementById('goals-overlay').style.display='flex'; });
@@ -1651,7 +1193,7 @@ function populateColorsPanel() {
         const hex = colorManager.intToHex(colorManager.getColor(key));
         const item = document.createElement('div');
         item.className = 'color-item';
-        item.innerHTML = `<span class="color-label" style="color:${hex}">${colorLetters[key]}</span><input type="color" value="${hex}" data-key="${key}">`;
+        item.innerHTML = `<span class="color-label" style="color:${hex}">${COLOR_LETTERS[key]}</span><input type="color" value="${hex}" data-key="${key}">`;
         item.querySelector('input').onchange = (e) => { colorManager.setColor(key, colorManager.hexToInt(e.target.value)); };
         list.appendChild(item);
     });
