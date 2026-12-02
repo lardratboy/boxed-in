@@ -25,6 +25,16 @@ edge, and chain reactions build combos.
 5. If you find a bug or idea outside the current step, add it to the roadmap Backlog and leave it unfixed for now.
 6. Commit messages are in the imperative and start with the step id, e.g.
    `1.3: extract adjacency rules into core/adjacency.js`.
+7. Open the PR and stop. Merge only when the user says so. "Merge" means squash-merge (`gh pr merge --squash
+   --delete-branch`), so each roadmap step is one commit on `main`, then delete the local branch and sync `main`.
+8. After writing tests for a step, do a mutation check: plant 3 or 4 realistic bugs in the new code one at a time,
+   confirm that tests fail for each, restore the files (keep backups in the scratchpad and diff to prove the restore),
+   and report the results in the PR.
+9. Run `npm run test:e2e` (about 6 min, 6 workers) on its own. With other heavy jobs running at the same time, tests
+   time out without any real failure. If a test fails, rerun it alone before you look for a bug.
+10. After a global rename or substitution in `src/legacy.js`, grep for parameters and local variables with the same
+    name that it should not have touched (in 1.5, renaming `logicalCubes` also renamed the parameter of
+    `InstancedCubeRenderer.render`).
 
 ## Phase 1 rules (refactor, the current phase)
 
