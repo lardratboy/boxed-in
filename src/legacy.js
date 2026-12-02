@@ -3,9 +3,9 @@
 // is gone; see docs/ROADMAP.md. What remains is the original code, unchanged apart from
 // using the extracted modules, plus the dev-only test hook at the bottom.
 import * as THREE from 'three';
-import { GRID_SIZE, SPACING, OFFSET, WALL_POS, SPAWN_INDEX, SPEED_MAP, SMART_COLOR_ODDS, SCORE, TIMING } from './config.js';
-import { mulberry32, shuffle } from './core/rng.js';
-import { canSwap, areNeighbors, isAdjacentToPosition } from './core/adjacency.js';
+import { COLOR_KEYS, GRID_SIZE, SPACING, OFFSET, WALL_POS, SPEED_MAP, SCORE, TIMING } from './config.js';
+import { canSwap } from './core/adjacency.js';
+import { Board } from './core/board.js';
 import { SHAPES, classifyShape } from './core/shapes.js';
 
 // ============================================
@@ -158,26 +158,6 @@ let gameSpeed = 1.0;
 // LOGICAL DATA STRUCTURES
 // ============================================
 
-// Logical Cube Class - Pure data, no meshes
-class LogicalCube {
-    constructor(gridX, gridY, gridZ, plane, colorKey, targetPos) {
-        this.gridX = gridX;
-        this.gridY = gridY;
-        this.gridZ = gridZ;
-        this.plane = plane;
-        this.colorKey = colorKey;
-        
-        // Transform state
-        this.position = targetPos.clone();
-        this.targetPos = targetPos.clone();
-        this.rotationY = 0;
-        this.scale = 1.0;
-        this.isSelected = false;
-        this.isDying = false;
-        this.matchPhase = 0; // 0=none, 1=highlight, 2=inflate, 3=popping
-        this.matchTime = 0;  // timestamp when phase started
-    }
-}
 
 // ============================================
 // GOALS MANAGER
@@ -614,13 +594,12 @@ setTimeout(fitCameraToBoard, 0);
 // ============================================
 // GAME DATA & RENDERER
 // ============================================
-let logicalCubes = []; // Stores LogicalCube objects
-let leftWallRows = [[], [], [], [], []];
-let rightWallRows = [[], [], [], [], []];
-let floorStrips = [[], [], [], [], []];
+// The board reads these settings live (they change from the Settings panel).
+const board = new Board({
+    get colorKeys() { return activeColorKeys; },
+    get minMatchSize() { return minMatchSize; },
+});
 
-// Local aliases for config values; they go away when the board moves to core/ (step 1.5).
-const gridSize = GRID_SIZE, spacing = SPACING, offset = OFFSET;
 
 // Color Manager
 const defaultColorMap = {
@@ -632,7 +611,7 @@ const defaultColorMap = {
 class ColorManager {
     constructor() {
         this.storageKey = 'boxedIn_colors';
-        this.colorNames = ['red', 'green', 'blue', 'yellow', 'magenta', 'orange', 'gray', 'cyan'];
+        this.colorNames = [...COLOR_KEYS];
         this.data = this.load();
     }
     
@@ -957,9 +936,6 @@ cubeRenderer.updateTextures(usingNumbers);
 // ============================================
 
 let gameSeed = Date.now();
-let gameRng = mulberry32(gameSeed);
-function gameRandom() { return gameRng(); }
-function fisherYatesShuffle(arr) { return shuffle(arr, gameRandom); }
 
 
 // ============================================
@@ -975,67 +951,16 @@ const moveLog = {
     maxWindow: 25
 };
 
-function snapshotBoard() {
-    const snap = [];
-    for (const face of ['left', 'right', 'floor']) {
-        for (let a = 0; a < gridSize; a++) {
-            for (let b = 0; b < gridSize; b++) {
-                const cube = logicalCubes.find(c =>
-                    c.plane === face && !c.isDying && c.matchPhase === 0 &&
-                    ((face === 'left'  && c.gridY === a && c.gridZ === b) ||
-                     (face === 'right' && c.gridY === a && c.gridX === b) ||
-                     (face === 'floor' && c.gridX === a && c.gridZ === b))
-                );
-                snap.push(cube ? cube.colorKey : null);
-            }
-        }
-    }
-    return snap;
-}
 
-function createCubeFromSnapshot(face, a, b, colorKey) {
-    let x, y, z, gridX, gridY, gridZ;
-    if (face === 'left') {
-        x = WALL_POS; y = a * spacing + offset; z = b * spacing + offset;
-        gridX = -1; gridY = a; gridZ = b;
-    } else if (face === 'right') {
-        x = b * spacing + offset; y = a * spacing + offset; z = WALL_POS;
-        gridX = b; gridY = a; gridZ = -1;
-    } else {
-        x = a * spacing + offset; y = WALL_POS; z = b * spacing + offset;
-        gridX = a; gridY = -1; gridZ = b;
-    }
-    const target = new THREE.Vector3(x, y, z);
-    const cube = new LogicalCube(gridX, gridY, gridZ, face, colorKey, target);
-    logicalCubes.push(cube);
-    return cube;
-}
 
-function restoreSnapshot(snap) {
-    logicalCubes = [];
-    leftWallRows = [[], [], [], [], []];
-    rightWallRows = [[], [], [], [], []];
-    floorStrips = [[], [], [], [], []];
-    
-    let idx = 0;
-    for (const face of ['left', 'right', 'floor']) {
-        for (let a = 0; a < gridSize; a++) {
-            for (let b = 0; b < gridSize; b++) {
-                const colorKey = snap[idx++];
-                if (colorKey) createCubeFromSnapshot(face, a, b, colorKey);
-            }
-        }
-    }
-    updateRowArrays();
-}
 
 function initMoveLog() {
     moveLog.seed = gameSeed;
     moveLog.settings = { colorCount, minMatchSize, swapMode };
     moveLog.moves = [];
-    moveLog.snapshots = [snapshotBoard()];
+    moveLog.snapshots = [board.snapshot()];
     moveLog.scores = [score];
-    moveLog.rngStates = [gameRng.getState()];
+    moveLog.rngStates = [board.rng.getState()];
 }
 
 function recordMove(c1, c2) {
@@ -1046,9 +971,9 @@ function recordMove(c1, c2) {
 }
 
 function recordSnapshot() {
-    moveLog.snapshots.push(snapshotBoard());
+    moveLog.snapshots.push(board.snapshot());
     moveLog.scores.push(score);
-    moveLog.rngStates.push(gameRng.getState());
+    moveLog.rngStates.push(board.rng.getState());
     // Trim to sliding window
     while (moveLog.moves.length > moveLog.maxWindow) {
         moveLog.moves.shift();
@@ -1081,14 +1006,14 @@ function enterReplayMode() {
     }
     
     // Save live state so we can restore on exit
-    liveStateSnapshot = snapshotBoard();
+    liveStateSnapshot = board.snapshot();
     liveScore = score;
     
     replayMode = true;
     replayData = moveLog;
     replayIndex = replayData.snapshots.length - 1; // start at latest
     
-    restoreSnapshot(replayData.snapshots[replayIndex]);
+    board.restoreSnapshot(replayData.snapshots[replayIndex]);
     
     const slider = document.getElementById('replay-slider');
     slider.min = 0;
@@ -1109,7 +1034,7 @@ function exitReplayMode() {
     
     // Restore live game state
     if (liveStateSnapshot) {
-        restoreSnapshot(liveStateSnapshot);
+        board.restoreSnapshot(liveStateSnapshot);
         liveStateSnapshot = null;
     }
     score = liveScore;
@@ -1124,11 +1049,11 @@ function playFromHere() {
     if (!replayMode || !replayData) return;
     
     // Restore board at this point
-    restoreSnapshot(replayData.snapshots[replayIndex]);
+    board.restoreSnapshot(replayData.snapshots[replayIndex]);
     
     // Restore PRNG so new cube spawns are deterministic from this fork
     if (replayData.rngStates && replayData.rngStates[replayIndex] !== undefined) {
-        gameRng.setState(replayData.rngStates[replayIndex]);
+        board.rng.setState(replayData.rngStates[replayIndex]);
     }
     
     // Set score to historical value at this point
@@ -1162,7 +1087,7 @@ function playFromHere() {
 function replayJump(index) {
     if (!replayData) return;
     replayIndex = Math.max(0, Math.min(replayData.snapshots.length - 1, index));
-    restoreSnapshot(replayData.snapshots[replayIndex]);
+    board.restoreSnapshot(replayData.snapshots[replayIndex]);
     updateReplayDisplay();
     
     // Show historical score
@@ -1190,9 +1115,9 @@ function highlightMove(moveIndex) {
     const move = replayData.moves[moveIndex - 1];
     
     // Find and pulse the two swapped cubes
-    const cube1 = logicalCubes.find(c => c.plane === move.c1.plane &&
+    const cube1 = board.cubes.find(c => c.plane === move.c1.plane &&
         c.gridX === move.c1.gx && c.gridY === move.c1.gy && c.gridZ === move.c1.gz);
-    const cube2 = logicalCubes.find(c => c.plane === move.c2.plane &&
+    const cube2 = board.cubes.find(c => c.plane === move.c2.plane &&
         c.gridX === move.c2.gx && c.gridY === move.c2.gy && c.gridZ === move.c2.gz);
     
     // Pulse scale to indicate swapped cubes
@@ -1236,15 +1161,15 @@ function replayAnimatedStep() {
     }
     
     // Load board state at current index (before the move)
-    restoreSnapshot(replayData.snapshots[replayIndex]);
+    board.restoreSnapshot(replayData.snapshots[replayIndex]);
     
     // Find the cubes to swap
     const move = replayData.moves[replayIndex];
     if (!move) { replayAutoPlaying = false; updateAutoPlayButton(); return; }
     
-    const cube1 = logicalCubes.find(c => c.plane === move.c1.plane &&
+    const cube1 = board.cubes.find(c => c.plane === move.c1.plane &&
         c.gridX === move.c1.gx && c.gridY === move.c1.gy && c.gridZ === move.c1.gz);
-    const cube2 = logicalCubes.find(c => c.plane === move.c2.plane &&
+    const cube2 = board.cubes.find(c => c.plane === move.c2.plane &&
         c.gridX === move.c2.gx && c.gridY === move.c2.gy && c.gridZ === move.c2.gz);
     
     if (!cube1 || !cube2) {
@@ -1260,7 +1185,7 @@ function replayAnimatedStep() {
     
     // Restore PRNG state to match original game at this point
     if (replayData.rngStates && replayData.rngStates[replayIndex] !== undefined) {
-        gameRng.setState(replayData.rngStates[replayIndex]);
+        board.rng.setState(replayData.rngStates[replayIndex]);
     }
     
     // Highlight the cubes about to swap
@@ -1354,14 +1279,14 @@ function importReplay() {
                 if (replayMode) exitReplayMode();
                 
                 // Save live state and enter replay with imported data
-                liveStateSnapshot = snapshotBoard();
+                liveStateSnapshot = board.snapshot();
                 liveScore = score;
                 
                 replayMode = true;
                 replayData = data;
                 replayIndex = 0;
                 
-                restoreSnapshot(replayData.snapshots[0]);
+                board.restoreSnapshot(replayData.snapshots[0]);
                 
                 const slider = document.getElementById('replay-slider');
                 slider.min = 0;
@@ -1380,96 +1305,19 @@ function importReplay() {
 }
 
 // Utility Functions
-function wouldCreateMatch(plane, gridX, gridY, gridZ, colorKey) {
-    const active = logicalCubes.filter(c => !c.isDying && c.matchPhase === 0);
-    let neighbors = 0;
-    const required = minMatchSize - 1;
-    for (const c of active) {
-        if (c.colorKey !== colorKey) continue;
-        if (isAdjacentToPosition(c, plane, gridX, gridY, gridZ)) {
-            neighbors++;
-            if (neighbors >= required) return true;
-        }
-    }
-    return false;
-}
 
 
-function pickSmartColor(plane, gx, gy, gz) {
-    const shuffled = fisherYatesShuffle(activeColorKeys);
-    if (gameRandom() < SMART_COLOR_ODDS) {
-        for (const c of shuffled) if (!wouldCreateMatch(plane, gx, gy, gz, c)) return c;
-    }
-    return shuffled[0];
-}
 
-function createCube(x, y, z, plane, indexKey = null, finalGridPos = null) {
-    const colorKey = finalGridPos 
-        ? pickSmartColor(plane, finalGridPos.gridX, finalGridPos.gridY, finalGridPos.gridZ)
-        : activeColorKeys[Math.floor(gameRandom() * activeColorKeys.length)];
-    
-    const target = new THREE.Vector3(x, y, z);
-    const gridX = Math.round((x - offset) / spacing);
-    const gridY = Math.round((y - offset) / spacing);
-    const gridZ = Math.round((z - offset) / spacing);
-    
-    const cube = new LogicalCube(gridX, gridY, gridZ, plane, colorKey, target);
-    
-    logicalCubes.push(cube);
-    if (indexKey !== null) {
-        if (plane === 'left') leftWallRows[indexKey].push(cube);
-        else if (plane === 'right') rightWallRows[indexKey].push(cube);
-        else if (plane === 'floor') floorStrips[indexKey].push(cube);
-    }
-    return cube;
-}
+
+
 
 function initBoard() {
     // Re-seed PRNG for deterministic replay
     gameSeed = Date.now();
-    gameRng = mulberry32(gameSeed);
-    
-    logicalCubes = [];
-    leftWallRows = [[],[],[],[],[]]; rightWallRows = [[],[],[],[],[]]; floorStrips = [[],[],[],[],[]];
-    for (let y = 0; y < gridSize; y++) for (let z = 0; z < gridSize; z++) createCube(WALL_POS, y * spacing + offset, z * spacing + offset, 'left', y);
-    for (let y = 0; y < gridSize; y++) for (let x = 0; x < gridSize; x++) createCube(x * spacing + offset, y * spacing + offset, WALL_POS, 'right', y);
-    for (let x = 0; x < gridSize; x++) for (let z = 0; z < gridSize; z++) createCube(x * spacing + offset, WALL_POS, z * spacing + offset, 'floor', x);
-    
-    // Let the game play itself until stable — no matches remain
-    settleBoard();
-    
+    board.reset(gameSeed);
+
     // Record initial board state for replay
     initMoveLog();
-}
-
-function settleBoard() {
-    let rounds = 0;
-    const maxRounds = 100;
-    
-    while (rounds < maxRounds) {
-        const matches = findMatches();
-        if (matches.length === 0) break;
-        
-        // Remove matched cubes — no animation, no scoring, no sounds
-        matches.forEach(group => {
-            group.forEach(c => {
-                const idx = logicalCubes.indexOf(c);
-                if (idx !== -1) logicalCubes.splice(idx, 1);
-            });
-        });
-        
-        // Rebuild row arrays, apply gravity (creates new cubes), rebuild again
-        updateRowArrays();
-        applyGravity();
-        updateRowArrays();
-        
-        // Snap all cube positions to their targets (no animation loop running)
-        logicalCubes.forEach(c => c.position.copy(c.targetPos));
-        
-        rounds++;
-    }
-    
-    //if (rounds > 0) console.log(`settleBoard: resolved in ${rounds} round(s)`);
 }
 
 initBoard();
@@ -1527,81 +1375,18 @@ function trySwap(c1, c2) {
     // Record move for replay (before positions swap)
     if (hasUserInteracted && !replayAnimating) recordMove(c1, c2);
     
-    const tempTarget = c1.targetPos.clone();
-    c1.targetPos.copy(c2.targetPos);
-    c2.targetPos.copy(tempTarget);
-    
-    // Swap logical props
-    const props = ['gridX', 'gridY', 'gridZ', 'plane'];
-    props.forEach(k => { const tmp = c1[k]; c1[k] = c2[k]; c2[k] = tmp; });
-    
-    updateRowArrays();
+    board.swap(c1, c2);
     lastSwappedCubes = { cube1: c1, cube2: c2 };
     selectCubeLogic(null);
     setTimeout(() => processMatches(), TIMING.swapToMatch * gameSpeed);
 }
 
-function updateRowArrays() {
-    leftWallRows = [[], [], [], [], []];
-    rightWallRows = [[], [], [], [], []];
-    floorStrips = [[], [], [], [], []];
-    
-    logicalCubes.filter(c => !c.isDying && c.matchPhase === 0).forEach(c => {
-        if (c.plane === 'left') leftWallRows[c.gridY].push(c);
-        else if (c.plane === 'right') rightWallRows[c.gridY].push(c);
-        else floorStrips[c.gridX].push(c);
-    });
-}
 
 
-function findMatches() {
-    const active = logicalCubes.filter(c => !c.isDying && c.matchPhase === 0);
-    const visited = new Set();
-    const groups = [];
-    
-    active.forEach(start => {
-        if (visited.has(start)) return;
-        const group = [start];
-        const queue = [start];
-        visited.add(start);
-        
-        while (queue.length) {
-            const curr = queue.shift();
-            active.forEach(n => {
-                if (!visited.has(n) && n.colorKey === curr.colorKey && areNeighbors(curr, n)) {
-                    visited.add(n); group.push(n); queue.push(n);
-                }
-            });
-        }
-        if (group.length >= minMatchSize) groups.push(group);
-    });
-    return groups;
-}
 
-function detectLineClears() {
-    let lineClears = 0;
-    const dying = logicalCubes.filter(c => c.isDying || c.matchPhase > 0);
-    if (dying.length < gridSize) return 0;
-    
-    const checkLine = (plane, fixedKey, fixedVal, varKey) => {
-        const inLine = dying.filter(c => c.plane === plane && c[fixedKey] === fixedVal);
-        if (inLine.length < gridSize) return false;
-        const positions = new Set(inLine.map(c => c[varKey]));
-        for (let i = 0; i < gridSize; i++) if (!positions.has(i)) return false;
-        return true;
-    };
-    
-    for (let y = 0; y < gridSize; y++) { if (checkLine('left', 'gridY', y, 'gridZ')) lineClears++; }
-    for (let z = 0; z < gridSize; z++) { if (checkLine('left', 'gridZ', z, 'gridY')) lineClears++; }
-    for (let y = 0; y < gridSize; y++) { if (checkLine('right', 'gridY', y, 'gridX')) lineClears++; }
-    for (let x = 0; x < gridSize; x++) { if (checkLine('right', 'gridX', x, 'gridY')) lineClears++; }
-    for (let x = 0; x < gridSize; x++) { if (checkLine('floor', 'gridX', x, 'gridZ')) lineClears++; }
-    for (let z = 0; z < gridSize; z++) { if (checkLine('floor', 'gridZ', z, 'gridX')) lineClears++; }
-    return lineClears;
-}
 
 function processMatches() {
-    const matches = findMatches();
+    const matches = board.findMatches();
     if (matches.length === 0) {
         isProcessing = false;
         // Capture teaser state BEFORE updating the record
@@ -1718,7 +1503,7 @@ function processMatches() {
         lastSwappedCubes = { cube1: null, cube2: null };
     }
     
-    const lineClears = detectLineClears();
+    const lineClears = board.detectLineClears();
     if (lineClears > 0 && hasUserInteracted) {
         const lineBonus = lineClears * SCORE.perLineClear;
         score += lineBonus; animateScore(score);
@@ -1729,9 +1514,9 @@ function processMatches() {
     // Panel clear: entire 5×5 face wiped in one round
     if (hasUserInteracted) {
         ['left', 'right', 'floor'].forEach(face => {
-            const faceTotal = logicalCubes.filter(c => c.plane === face).length;
+            const faceTotal = board.cubes.filter(c => c.plane === face).length;
             const faceMatched = matchedCubes.filter(c => c.plane === face).length;
-            if (faceMatched === faceTotal && faceTotal === gridSize * gridSize) {
+            if (faceMatched === faceTotal && faceTotal === GRID_SIZE * GRID_SIZE) {
                 const panelBonus = SCORE.panelClear;
                 score += panelBonus; animateScore(score);
                 if (!replayAnimating) goalsManager.recordPanelClear();
@@ -1744,64 +1529,13 @@ function processMatches() {
     // Wait for highlight + inflate + shrink before cleanup
     setTimeout(() => {
         // Remove dead cubes from array
-        logicalCubes = logicalCubes.filter(c => !c.isDying);
-        updateRowArrays();
-        applyGravity();
+        board.cubes = board.cubes.filter(c => !c.isDying);
+        board.updateRowArrays();
+        board.applyGravity();
         setTimeout(() => processMatches(), TIMING.nextRound * gameSpeed);
     }, TIMING.clear * gameSpeed);
 }
 
-function applyGravity() {
-    // Left Wall
-    leftWallRows.forEach((row, y) => {
-        const sorted = row.sort((a, b) => a.gridZ - b.gridZ);
-        let nextZ = 0;
-        sorted.forEach(c => {
-            if (c.gridZ !== nextZ) { c.gridZ = nextZ; c.targetPos.z = nextZ * spacing + offset; }
-            nextZ++;
-        });
-        while (sorted.length < gridSize) {
-            const newZ = sorted.length;
-            // Pass null for indexKey to avoid double-push (sorted === leftWallRows[y])
-            const c = createCube(WALL_POS, y * spacing + offset, SPAWN_INDEX * spacing + offset, 'left', null, { gridX: 0, gridY: y, gridZ: newZ });
-            c.gridZ = newZ; c.targetPos.z = newZ * spacing + offset;
-            sorted.push(c);
-        }
-    });
-    // Right Wall
-    rightWallRows.forEach((row, y) => {
-        const sorted = row.sort((a, b) => a.gridX - b.gridX);
-        let nextX = 0;
-        sorted.forEach(c => {
-            if (c.gridX !== nextX) { c.gridX = nextX; c.targetPos.x = nextX * spacing + offset; }
-            nextX++;
-        });
-        while (sorted.length < gridSize) {
-            const newX = sorted.length;
-            // Pass null for indexKey to avoid double-push (sorted === rightWallRows[y])
-            const c = createCube(SPAWN_INDEX * spacing + offset, y * spacing + offset, WALL_POS, 'right', null, { gridX: newX, gridY: y, gridZ: 0 });
-            c.gridX = newX; c.targetPos.x = newX * spacing + offset;
-            sorted.push(c);
-        }
-    });
-    // Floor
-    floorStrips.forEach((strip, x) => {
-        const sorted = strip.sort((a, b) => a.gridZ - b.gridZ);
-        let nextZ = 0;
-        sorted.forEach(c => {
-            if (c.gridZ !== nextZ) { c.gridZ = nextZ; c.targetPos.z = nextZ * spacing + offset; }
-            nextZ++;
-        });
-        while (sorted.length < gridSize) {
-            const newZ = sorted.length;
-            // Pass null for indexKey to avoid double-push (sorted === floorStrips[x])
-            const c = createCube(x * spacing + offset, WALL_POS, SPAWN_INDEX * spacing + offset, 'floor', null, { gridX: x, gridY: 0, gridZ: newZ });
-            c.gridZ = newZ; c.targetPos.z = newZ * spacing + offset;
-            sorted.push(c);
-        }
-    });
-    updateRowArrays();
-}
 
 function animateScore(targetScore) {
     if (scoreAnimationId) cancelAnimationFrame(scoreAnimationId);
@@ -2293,7 +2027,7 @@ function animate() {
     
     // Update Logical Cubes
     const now = performance.now();
-    logicalCubes.forEach(cube => {
+    board.cubes.forEach(cube => {
         // Subtle scale pulse for matched/dying cubes
         if (cube.matchPhase > 0 || cube.isDying) {
             const flash = Math.sin(now * 0.013) * 0.5 + 0.5; // ~2Hz pulse, 0–1
@@ -2333,7 +2067,7 @@ function animate() {
     });
 
     // Render Instanced Meshes
-    cubeRenderer.render(logicalCubes);
+    cubeRenderer.render(board.cubes);
     
     // Particles & Starfield
     particles.update();
@@ -2596,11 +2330,11 @@ setTimeout(() => { if (!isProcessing) processMatches(); }, TIMING.initialResolve
 // ============================================
 // Contract: tests/e2e/driver.js. Used by the parity and smoke tests.
 if (import.meta.env.DEV) {
-    const findCube = (r) => logicalCubes.find(c => c.plane === r.plane && c.gridX === r.gx
+    const findCube = (r) => board.cubes.find(c => c.plane === r.plane && c.gridX === r.gx
         && c.gridY === r.gy && c.gridZ === r.gz && !c.isDying && c.matchPhase === 0);
     window.__boxedIn = {
-        snapshotBoard: () => snapshotBoard(),
-        rngState: () => gameRng.getState(),
+        snapshotBoard: () => board.snapshot(),
+        rngState: () => board.rng.getState(),
         score: () => score,
         comboLevel: () => comboLevel,
         isProcessing: () => isProcessing,
