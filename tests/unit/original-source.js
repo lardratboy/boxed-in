@@ -37,14 +37,18 @@ export function loadOriginalClass(name, deps = {}) {
 }
 
 /**
- * @param {string} name  object or array constant declared at column 0 as `const name = {`
- *   (ending `};`) or `const name = [` (ending `];`)
+ * @param {string} name  constant declared at column 0 as `const name = ...`: on one line, or
+ *   an object or array literal over several lines (ending `};` or `];`)
  * @returns {unknown}
  */
 export function loadOriginalConst(name) {
-  const source = html.includes(`\nconst ${name} = [`)
-    ? declaration(`const ${name} = [`, '\n];\n')
-    : declaration(`const ${name} = {`, '\n};\n');
+  const start = html.indexOf(`\nconst ${name} = `);
+  if (start < 0) throw new Error(`original has no top-level const ${name}`);
+  const line = html.slice(start, html.indexOf('\n', start + 1));
+  let source;
+  if (line.trimEnd().endsWith(';')) source = line; // one-line constant
+  else if (html.startsWith(`\nconst ${name} = [`, start)) source = declaration(`const ${name} = [`, '\n];\n');
+  else source = declaration(`const ${name} = {`, '\n};\n');
   return evaluate(source, name, {});
 }
 
@@ -60,20 +64,31 @@ export function memoryStorage(initial = {}) {
 }
 
 /**
- * Load several top-level functions into one shared scope, so they can call each other
- * and share the original's globals. `scope` supplies every free variable, as a Proxy-able
- * object: reads and assignments (e.g. `score += 50`) go to it, so a test can watch them.
- * Names `scope` does not have fall through to the real globals (Math, Set, ...).
- * @param {string[]} names  functions declared at column 0 as `function name(`
+ * Load several top-level declarations into one shared scope, so they can call each other
+ * and share the original's globals. `scope` supplies every free variable: reads and
+ * assignments (e.g. `score += 50`) go to it, so a test can set and watch them. Names
+ * `scope` does not have fall through to the real globals (Math, Set, ...).
+ * @param {string[]} heads  declaration starts at column 0: `function name(` or `class Name {`
  * @param {Record<string, unknown>} scope
- * @returns {Record<string, Function>}
+ * @returns {Record<string, any>}  each declaration by name
  */
-export function loadOriginalFunctions(names, scope) {
-  const source = names.map((n) => declaration(`function ${n}(`)).join('\n');
+export function loadOriginalDeclarations(heads, scope) {
+  const names = heads.map((h) => h.match(/^(?:function|class)\s+(\w+)/)[1]);
+  const source = heads.map((h) => declaration(h)).join('\n');
   const proxy = new Proxy(scope, {
     has: (target, key) => typeof key === 'string' && key in target,
   });
   // `with` is only allowed in sloppy mode, which new Function gives us.
   // eslint-disable-next-line no-new-func
   return new Function('scope', `with (scope) {\n${source}\nreturn { ${names.join(', ')} };\n}`)(proxy);
+}
+
+/**
+ * {@link loadOriginalDeclarations} for functions only.
+ * @param {string[]} names  functions declared at column 0 as `function name(`
+ * @param {Record<string, unknown>} scope
+ * @returns {Record<string, Function>}
+ */
+export function loadOriginalFunctions(names, scope) {
+  return loadOriginalDeclarations(names.map((n) => `function ${n}(`), scope);
 }

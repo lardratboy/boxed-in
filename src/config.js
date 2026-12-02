@@ -46,3 +46,7 @@ export const TIMING = {
 
 /** Scale of the selected cube (the renderer eases toward it). */
 export const SELECTED_SCALE = 1.15;
+
+/** Symbols drawn on cube faces (Settings > Symbols: letters or numbers), by color. */
+export const COLOR_LETTERS = { red: 'A', green: 'B', blue: 'C', yellow: 'D', magenta: 'E', orange: 'F', gray: 'G', cyan: 'H' };
+export const COLOR_NUMBERS = { red: '1', green: '2', blue: '3', yellow: '4', magenta: '5', orange: '6', gray: '7', cyan: '8' };
