@@ -1,0 +1,39 @@
+/**
+ * Game constants. Values are the prototype's (build 0.9); Phase 1 changes none of them.
+ */
+
+/** Cells per side of each wall. */
+export const GRID_SIZE = 5;
+/** World units between neighboring cube centers. */
+export const SPACING = 1.1;
+/** World position of grid index 0 along a face axis: world = grid * SPACING + OFFSET. */
+export const OFFSET = 0.5;
+/** World position of each wall on its fixed axis (left: x, right: z, floor: y). */
+export const WALL_POS = -0.6;
+/** Grid index, along the gravity axis, where refill cubes appear before sliding in. */
+export const SPAWN_INDEX = GRID_SIZE + 2;
+
+/** Multiplier for every gameplay timer, per the Effects panel's Game Speed setting. */
+export const SPEED_MAP = { fast: 0.6, normal: 1.0, relaxed: 1.6 };
+
+/** Chance that a refill avoids colors that would make an immediate match. */
+export const SMART_COLOR_ODDS = 0.75;
+
+/** Bonus points. Chains also score cubesCleared x comboLevel. */
+export const SCORE = {
+    boxedIn: 500,       // the three corner cubes all cleared in one round
+    tripleThreat: 250,  // one round's matches touch all three faces
+    smartMove: 50,      // both swapped cubes are part of the first match
+    perLineClear: 200,  // per full row/column cleared on a face
+    panelClear: 1000,   // a whole 5x5 face cleared in one round
+};
+
+/** Turn-flow delays in ms at gameSpeed 1 (each is multiplied by gameSpeed, except initialResolve). */
+export const TIMING = {
+    swapToMatch: 300,     // swap animation before matches are checked
+    highlight: 200,       // matched cubes highlight, then inflate
+    pop: 300,             // inflate, then pop (particles, sound, start shrinking)
+    clear: 600,           // pop, then remove cubes and apply gravity
+    nextRound: 350,       // gravity, then check for chain matches
+    initialResolve: 800,  // one-shot check after page load (not scaled)
+};

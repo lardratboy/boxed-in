@@ -21,7 +21,7 @@ until `legacy.js` is gone.
       `src/legacy.js`, importing three from npm. Add the dev `window.__boxedIn` hook, using the contract in `tests/e2e/driver.js`. Parity passes with
       `PARITY_TARGET=/index.html`, and the
       game plays the same way.
-- [ ] **1.3 `config.js`, `core/rng.js` and `core/adjacency.js`**, with unit tests that cover every cross-face edge in
+- [x] **1.3 `config.js`, `core/rng.js` and `core/adjacency.js`**, with unit tests that cover every cross-face edge in
       each swap mode.
 - [ ] **1.4 `core/shapes.js`**: the shape catalog and `classifyShape`, with a test for every shape in all four rotations,
       plus bridge, trifecta and blob.
@@ -119,3 +119,14 @@ Candidate work:
 - 2026-12-02 (1.2): `smoke-game.spec.js` replaced `smoke-original.spec.js`. It runs the same boot test and a full UI tour against
   both pages. Screenshots of the original and the new page with the same seed are identical apart from the starfield
   (`Math.random`).
+- 2026-12-02 (1.3): `config.js` holds board geometry, the speed map, the smart-refill odds, bonus scores and the turn-flow
+  timings. Animation and UI durations (popups, combo throb, bonus text, camera border) stay in place and move with
+  their modules in 1.9 and 1.10. `legacy.js` keeps local `gridSize/spacing/offset` aliases until the board moves in 1.5.
+  Bonus texts are now template strings built from `SCORE`; they render the same text.
+- 2026-12-02 (1.3): The functions in `core/rng.js` and `core/adjacency.js` are the original functions, moved verbatim. The only
+  changes are that `shuffle` takes its `random` function as a parameter, and there is a new `canSwap(mode, a, b)` that
+  replaces the inline ternary in `trySwap`. Unit tests compare them with the original's own source over every pair of the
+  75 cells and over 2,000-draw RNG streams, and spell out every edge where walls meet in each swap mode. Three planted bugs were
+  each caught. `passWithNoTests` is removed.
+- 2026-12-02 (1.3): Parity runs at `gameSpeed = 0`, so it cannot detect a wrong value in `TIMING`. Each timing replacement
+  was made by exact-text substitution with a check that it matched once, keeping the same numbers.

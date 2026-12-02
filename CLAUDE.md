@@ -128,3 +128,6 @@ Commands (run `npx playwright install chromium` once per machine):
   `window.__boxedIn` hook that Playwright uses. Its contract is documented at the top of `tests/e2e/driver.js`.
 - Constants such as grid size, spacing, timings and score values live in `src/config.js`. Logic contains no magic numbers.
 - Text inserted into the DOM from data goes through `textContent`, or is escaped first.
+- When you extract a self-contained function from the original, add a differential unit test: load the original's
+  version with `loadOriginalFunction()` (`tests/unit/original-source.js`) and compare the two over every input you can enumerate.
+  `tests/unit/adjacency.test.js` is the model. Then add tests that state the rules in plain terms.
