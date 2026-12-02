@@ -1,8 +1,11 @@
-// Step 1.2: the prototype's script, moved here unchanged except for the THREE import at
-// the top and the dev-only test hook at the bottom. Later Phase 1 steps extract modules out
-// of this file until it is gone (see docs/ROADMAP.md). Source: original/boxed-in.html
-// lines 1285-4017.
+// The prototype's script (original/boxed-in.html lines 1285-4017), being taken apart.
+// Each Phase 1 step moves code out of here into modules (imported below) until this file
+// is gone; see docs/ROADMAP.md. What remains is the original code, unchanged apart from
+// using the extracted modules, plus the dev-only test hook at the bottom.
 import * as THREE from 'three';
+import { GRID_SIZE, SPACING, OFFSET, WALL_POS, SPAWN_INDEX, SPEED_MAP, SMART_COLOR_ODDS, SCORE, TIMING } from './config.js';
+import { mulberry32, shuffle } from './core/rng.js';
+import { canSwap, areNeighbors, isAdjacentToPosition } from './core/adjacency.js';
 
 // ============================================
 // SOUND MANAGER
@@ -634,7 +637,7 @@ const SCREEN_BORDER = 10;
 const cameraDirection = new THREE.Vector3(1, 1, 1).normalize();
 
 function getBoardBounds() {
-    const min = -0.6, max = 5 * 1.1 + 0.5;
+    const min = WALL_POS, max = GRID_SIZE * SPACING + OFFSET;
     return { min: new THREE.Vector3(min, min, min), max: new THREE.Vector3(max, max, max) };
 }
 
@@ -689,7 +692,8 @@ let leftWallRows = [[], [], [], [], []];
 let rightWallRows = [[], [], [], [], []];
 let floorStrips = [[], [], [], [], []];
 
-const gridSize = 5, spacing = 1.1, offset = 0.5;
+// Local aliases for config values; they go away when the board moves to core/ (step 1.5).
+const gridSize = GRID_SIZE, spacing = SPACING, offset = OFFSET;
 
 // Color Manager
 const defaultColorMap = {
@@ -993,8 +997,7 @@ const flairSettings = {
 };
 
 // Apply gameSpeed from flair setting
-const speedMap = { fast: 0.6, normal: 1.0, relaxed: 1.6 };
-gameSpeed = speedMap[flairSettings.gameSpeed] || 1.0;
+gameSpeed = SPEED_MAP[flairSettings.gameSpeed] || 1.0;
 
 // Apply starfield visibility
 starfield.visible = flairSettings.starfield;
@@ -1025,31 +1028,12 @@ cubeRenderer.updateTextures(usingNumbers);
 // ============================================
 // SEEDED PRNG (Replay System — Phase 1)
 // ============================================
-function mulberry32(initialSeed) {
-    let seed = initialSeed;
-    const rng = function() {
-        seed |= 0; seed = seed + 0x6D2B79F5 | 0;
-        let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-        return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    };
-    rng.getState = () => seed;
-    rng.setState = (s) => { seed = s; };
-    return rng;
-}
 
 let gameSeed = Date.now();
 let gameRng = mulberry32(gameSeed);
 function gameRandom() { return gameRng(); }
+function fisherYatesShuffle(arr) { return shuffle(arr, gameRandom); }
 
-function fisherYatesShuffle(arr) {
-    const a = [...arr];
-    for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(gameRandom() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
-}
 
 // ============================================
 // MOVE LOG & SNAPSHOTS (Replay System — Phase 2)
@@ -1085,13 +1069,13 @@ function snapshotBoard() {
 function createCubeFromSnapshot(face, a, b, colorKey) {
     let x, y, z, gridX, gridY, gridZ;
     if (face === 'left') {
-        x = -0.6; y = a * spacing + offset; z = b * spacing + offset;
+        x = WALL_POS; y = a * spacing + offset; z = b * spacing + offset;
         gridX = -1; gridY = a; gridZ = b;
     } else if (face === 'right') {
-        x = b * spacing + offset; y = a * spacing + offset; z = -0.6;
+        x = b * spacing + offset; y = a * spacing + offset; z = WALL_POS;
         gridX = b; gridY = a; gridZ = -1;
     } else {
-        x = a * spacing + offset; y = -0.6; z = b * spacing + offset;
+        x = a * spacing + offset; y = WALL_POS; z = b * spacing + offset;
         gridX = a; gridY = -1; gridZ = b;
     }
     const target = new THREE.Vector3(x, y, z);
@@ -1483,36 +1467,10 @@ function wouldCreateMatch(plane, gridX, gridY, gridZ, colorKey) {
     return false;
 }
 
-function isAdjacentToPosition(cube, plane, gx, gy, gz) {
-    const cp = cube.plane;
-    const cx = cube.gridX, cy = cube.gridY, cz = cube.gridZ;
-    if (cp === plane) {
-        if (plane === 'left') return Math.abs(cy - gy) + Math.abs(cz - gz) === 1 && cx === gx;
-        if (plane === 'right') return Math.abs(cx - gx) + Math.abs(cy - gy) === 1 && cz === gz;
-        return Math.abs(cx - gx) + Math.abs(cz - gz) === 1 && cy === gy;
-    }
-    // Cross-face
-    if ((cp === 'left' && plane === 'floor') || (cp === 'floor' && plane === 'left')) {
-        const [ly, lz] = cp === 'left' ? [cy, cz] : [gy, gz];
-        const [fx, fz] = cp === 'floor' ? [cx, cz] : [gx, gz];
-        return ly === 0 && fx === 0 && lz === fz;
-    }
-    if ((cp === 'right' && plane === 'floor') || (cp === 'floor' && plane === 'right')) {
-        const [ry, rx] = cp === 'right' ? [cy, cx] : [gy, gx];
-        const [fx, fz] = cp === 'floor' ? [cx, cz] : [gx, gz];
-        return ry === 0 && fz === 0 && rx === fx;
-    }
-    if ((cp === 'left' && plane === 'right') || (cp === 'right' && plane === 'left')) {
-        const [lz, ly] = cp === 'left' ? [cz, cy] : [gz, gy];
-        const [rx, ry] = cp === 'right' ? [cx, cy] : [gx, gy];
-        return lz === 0 && rx === 0 && ly === ry;
-    }
-    return false;
-}
 
 function pickSmartColor(plane, gx, gy, gz) {
     const shuffled = fisherYatesShuffle(activeColorKeys);
-    if (gameRandom() < 0.75) {
+    if (gameRandom() < SMART_COLOR_ODDS) {
         for (const c of shuffled) if (!wouldCreateMatch(plane, gx, gy, gz, c)) return c;
     }
     return shuffled[0];
@@ -1546,9 +1504,9 @@ function initBoard() {
     
     logicalCubes = [];
     leftWallRows = [[],[],[],[],[]]; rightWallRows = [[],[],[],[],[]]; floorStrips = [[],[],[],[],[]];
-    for (let y = 0; y < gridSize; y++) for (let z = 0; z < gridSize; z++) createCube(-0.6, y * spacing + offset, z * spacing + offset, 'left', y);
-    for (let y = 0; y < gridSize; y++) for (let x = 0; x < gridSize; x++) createCube(x * spacing + offset, y * spacing + offset, -0.6, 'right', y);
-    for (let x = 0; x < gridSize; x++) for (let z = 0; z < gridSize; z++) createCube(x * spacing + offset, -0.6, z * spacing + offset, 'floor', x);
+    for (let y = 0; y < gridSize; y++) for (let z = 0; z < gridSize; z++) createCube(WALL_POS, y * spacing + offset, z * spacing + offset, 'left', y);
+    for (let y = 0; y < gridSize; y++) for (let x = 0; x < gridSize; x++) createCube(x * spacing + offset, y * spacing + offset, WALL_POS, 'right', y);
+    for (let x = 0; x < gridSize; x++) for (let z = 0; z < gridSize; z++) createCube(x * spacing + offset, WALL_POS, z * spacing + offset, 'floor', x);
     
     // Let the game play itself until stable — no matches remain
     settleBoard();
@@ -1604,40 +1562,13 @@ function selectCubeLogic(cube) {
     }
 }
 
-function canSwapVonNeumann(c1, c2) {
-    const p1 = c1.plane, p2 = c2.plane;
-    // Same plane
-    if (p1 === p2) {
-        if (p1 === 'left') { const dy = Math.abs(c1.gridY - c2.gridY), dz = Math.abs(c1.gridZ - c2.gridZ); return (dy === 1 && dz === 0) || (dy === 0 && dz === 1); }
-        if (p1 === 'right') { const dx = Math.abs(c1.gridX - c2.gridX), dy = Math.abs(c1.gridY - c2.gridY); return (dx === 1 && dy === 0) || (dx === 0 && dy === 1); }
-        const dx = Math.abs(c1.gridX - c2.gridX), dz = Math.abs(c1.gridZ - c2.gridZ); return (dx === 1 && dz === 0) || (dx === 0 && dz === 1);
-    }
-    // Cross-face
-    if ((p1 === 'left' && p2 === 'floor') || (p1 === 'floor' && p2 === 'left')) { const L = p1 === 'left' ? c1 : c2, F = p1 === 'floor' ? c1 : c2; return L.gridY === 0 && F.gridX === 0 && L.gridZ === F.gridZ; }
-    if ((p1 === 'right' && p2 === 'floor') || (p1 === 'floor' && p2 === 'right')) { const R = p1 === 'right' ? c1 : c2, F = p1 === 'floor' ? c1 : c2; return R.gridY === 0 && F.gridZ === 0 && R.gridX === F.gridX; }
-    if ((p1 === 'left' && p2 === 'right') || (p1 === 'right' && p2 === 'left')) { const L = p1 === 'left' ? c1 : c2, R = p1 === 'right' ? c1 : c2; return L.gridZ === 0 && R.gridX === 0 && L.gridY === R.gridY; }
-    return false;
-}
 
-function canSwapMoore(c1, c2) {
-    const p1 = c1.plane, p2 = c2.plane;
-    if (p1 === p2) {
-        if (p1 === 'left') return Math.abs(c1.gridY - c2.gridY) <= 1 && Math.abs(c1.gridZ - c2.gridZ) <= 1;
-        if (p1 === 'right') return Math.abs(c1.gridX - c2.gridX) <= 1 && Math.abs(c1.gridY - c2.gridY) <= 1;
-        return Math.abs(c1.gridX - c2.gridX) <= 1 && Math.abs(c1.gridZ - c2.gridZ) <= 1;
-    }
-    if ((p1 === 'left' && p2 === 'floor') || (p1 === 'floor' && p2 === 'left')) { const L = p1 === 'left' ? c1 : c2, F = p1 === 'floor' ? c1 : c2; return L.gridY === 0 && F.gridX === 0 && Math.abs(L.gridZ - F.gridZ) <= 1; }
-    if ((p1 === 'right' && p2 === 'floor') || (p1 === 'floor' && p2 === 'right')) { const R = p1 === 'right' ? c1 : c2, F = p1 === 'floor' ? c1 : c2; return R.gridY === 0 && F.gridZ === 0 && Math.abs(R.gridX - F.gridX) <= 1; }
-    if ((p1 === 'left' && p2 === 'right') || (p1 === 'right' && p2 === 'left')) { const L = p1 === 'left' ? c1 : c2, R = p1 === 'right' ? c1 : c2; return L.gridZ === 0 && R.gridX === 0 && Math.abs(L.gridY - R.gridY) <= 1; }
-    return false;
-}
 
 let lastSwappedCubes = { cube1: null, cube2: null };
 
 function trySwap(c1, c2) {
     if (!replayAnimating) {
-        const canSwap = swapMode === 'free' ? true : swapMode === 'moore' ? canSwapMoore(c1, c2) : canSwapVonNeumann(c1, c2);
-        if (!canSwap) {
+        if (!canSwap(swapMode, c1, c2)) {
             soundManager.invalidSwap();
             selectCubeLogic(null);
             return;
@@ -1680,7 +1611,7 @@ function trySwap(c1, c2) {
     updateRowArrays();
     lastSwappedCubes = { cube1: c1, cube2: c2 };
     selectCubeLogic(null);
-    setTimeout(() => processMatches(), 300 * gameSpeed);
+    setTimeout(() => processMatches(), TIMING.swapToMatch * gameSpeed);
 }
 
 function updateRowArrays() {
@@ -1695,9 +1626,6 @@ function updateRowArrays() {
     });
 }
 
-function areNeighbors(c1, c2) {
-    return canSwapVonNeumann(c1, c2); // Neighbors for matching are always Von Neumann
-}
 
 function findMatches() {
     const active = logicalCubes.filter(c => !c.isDying && c.matchPhase === 0);
@@ -1828,7 +1756,7 @@ function processMatches() {
     // Phase 2: After highlight pause, inflate
     setTimeout(() => {
         matchedCubes.forEach(c => { c.matchPhase = 2; });
-    }, 200 * gameSpeed);
+    }, TIMING.highlight * gameSpeed);
     
     // Phase 3: After inflate, pop — particles, sounds, mark dying
     setTimeout(() => {
@@ -1842,30 +1770,30 @@ function processMatches() {
                 }
             });
         });
-    }, 300 * gameSpeed);
+    }, TIMING.pop * gameSpeed);
     
     if (cornerCleared) {
-        score += 500; animateScore(score);
+        score += SCORE.boxedIn; animateScore(score);
         if (hasUserInteracted) { if (!replayAnimating) goalsManager.recordBoxedIn(); soundManager.boxedIn(); }
-        showBonus('BOXED IN! +500', 'boxed-in');
+        showBonus(`BOXED IN! +${SCORE.boxedIn}`, 'boxed-in');
     } else if (allPlanes.size === 3) {
-        score += 250; animateScore(score);
+        score += SCORE.tripleThreat; animateScore(score);
         if (hasUserInteracted) { if (!replayAnimating) goalsManager.recordTripleThreat(); soundManager.combo(3); }
-        showBonus('TRIPLE THREAT! +250', 'triple-threat');
+        showBonus(`TRIPLE THREAT! +${SCORE.tripleThreat}`, 'triple-threat');
     }
     
     if (comboLevel === 1 && lastSwappedCubes.cube1 && lastSwappedCubes.cube2) {
         if (lastSwappedCubes.cube1.matchPhase > 0 && lastSwappedCubes.cube2.matchPhase > 0 && hasUserInteracted) {
-            score += 50; animateScore(score);
+            score += SCORE.smartMove; animateScore(score);
             if (!replayAnimating) goalsManager.recordSmartMove(); soundManager.smartMove();
-            showBonus('SMART MOVE! +50', 'smart-move');
+            showBonus(`SMART MOVE! +${SCORE.smartMove}`, 'smart-move');
         }
         lastSwappedCubes = { cube1: null, cube2: null };
     }
     
     const lineClears = detectLineClears();
     if (lineClears > 0 && hasUserInteracted) {
-        const lineBonus = lineClears * 200;
+        const lineBonus = lineClears * SCORE.perLineClear;
         score += lineBonus; animateScore(score);
         if (!replayAnimating) goalsManager.recordLineClears(lineClears); soundManager.lineClear();
         showBonus(lineClears > 1 ? `${lineClears}x LINE CLEAR! +${lineBonus}` : `LINE CLEAR! +${lineBonus}`, 'line-clear');
@@ -1877,7 +1805,7 @@ function processMatches() {
             const faceTotal = logicalCubes.filter(c => c.plane === face).length;
             const faceMatched = matchedCubes.filter(c => c.plane === face).length;
             if (faceMatched === faceTotal && faceTotal === gridSize * gridSize) {
-                const panelBonus = 1000;
+                const panelBonus = SCORE.panelClear;
                 score += panelBonus; animateScore(score);
                 if (!replayAnimating) goalsManager.recordPanelClear();
                 soundManager.lineClear(); // Reuse big sound
@@ -1892,8 +1820,8 @@ function processMatches() {
         logicalCubes = logicalCubes.filter(c => !c.isDying);
         updateRowArrays();
         applyGravity();
-        setTimeout(() => processMatches(), 350 * gameSpeed);
-    }, 600 * gameSpeed);
+        setTimeout(() => processMatches(), TIMING.nextRound * gameSpeed);
+    }, TIMING.clear * gameSpeed);
 }
 
 function applyGravity() {
@@ -1908,7 +1836,7 @@ function applyGravity() {
         while (sorted.length < gridSize) {
             const newZ = sorted.length;
             // Pass null for indexKey to avoid double-push (sorted === leftWallRows[y])
-            const c = createCube(-0.6, y * spacing + offset, (gridSize + 2) * spacing + offset, 'left', null, { gridX: 0, gridY: y, gridZ: newZ });
+            const c = createCube(WALL_POS, y * spacing + offset, SPAWN_INDEX * spacing + offset, 'left', null, { gridX: 0, gridY: y, gridZ: newZ });
             c.gridZ = newZ; c.targetPos.z = newZ * spacing + offset;
             sorted.push(c);
         }
@@ -1924,7 +1852,7 @@ function applyGravity() {
         while (sorted.length < gridSize) {
             const newX = sorted.length;
             // Pass null for indexKey to avoid double-push (sorted === rightWallRows[y])
-            const c = createCube((gridSize + 2) * spacing + offset, y * spacing + offset, -0.6, 'right', null, { gridX: newX, gridY: y, gridZ: 0 });
+            const c = createCube(SPAWN_INDEX * spacing + offset, y * spacing + offset, WALL_POS, 'right', null, { gridX: newX, gridY: y, gridZ: 0 });
             c.gridX = newX; c.targetPos.x = newX * spacing + offset;
             sorted.push(c);
         }
@@ -1940,7 +1868,7 @@ function applyGravity() {
         while (sorted.length < gridSize) {
             const newZ = sorted.length;
             // Pass null for indexKey to avoid double-push (sorted === floorStrips[x])
-            const c = createCube(x * spacing + offset, -0.6, (gridSize + 2) * spacing + offset, 'floor', null, { gridX: x, gridY: 0, gridZ: newZ });
+            const c = createCube(x * spacing + offset, WALL_POS, SPAWN_INDEX * spacing + offset, 'floor', null, { gridX: x, gridY: 0, gridZ: newZ });
             c.gridZ = newZ; c.targetPos.z = newZ * spacing + offset;
             sorted.push(c);
         }
@@ -2576,8 +2504,7 @@ setupButton('toggle-game-speed', () => {
     const cycle = { fast: 'normal', normal: 'relaxed', relaxed: 'fast' };
     flairSettings.gameSpeed = cycle[flairSettings.gameSpeed] || 'normal';
     settingsManager.set('flairGameSpeed', flairSettings.gameSpeed);
-    const speedMap = { fast: 0.6, normal: 1.0, relaxed: 1.6 };
-    gameSpeed = speedMap[flairSettings.gameSpeed];
+    gameSpeed = SPEED_MAP[flairSettings.gameSpeed];
     refreshEffectsPanel();
     soundManager.click();
 });
@@ -2735,7 +2662,7 @@ document.getElementById('replay-slider').addEventListener('input', e => {
 });
 
 animate();
-setTimeout(() => { if (!isProcessing) processMatches(); }, 800);
+setTimeout(() => { if (!isProcessing) processMatches(); }, TIMING.initialResolve);
 
 // ============================================
 // TEST HOOK (dev builds only)
