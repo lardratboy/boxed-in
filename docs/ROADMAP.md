@@ -59,6 +59,8 @@ Decisions (planned with the user on 2026-12-02):
 - **Score:** no per-game score or high-score table, because an endless game has no end to score. Instead:
   - **Personal records** for single moves: most points, longest chain, most cubes cleared. Beating one is celebrated.
   - **Levels** on the lifetime score: a level and a progress bar on the HUD, with cosmetic unlocks along the way.
+- **Collection:** open-ended. Every matched group is collected by its shape family, so there is always another shape to find
+  (added the same day, after looking at `original/shapecollector.html`).
 - **Onboarding:** a how-to-play screen.
 - **Platform:** desktop and tablet first, with mouse and touch on large screens. Phones should work but are not the target.
   Hosting is GitHub Pages.
@@ -85,47 +87,79 @@ Decisions (planned with the user on 2026-12-02):
       Also: fragile saved colors, particles that keep the old colors, the panels' `innerHTML` templates (`createElement` and
       `textContent` instead), sound previews cut short while sound is off, and changing the color count mid-chain. Each fix gets a
       test. Remove the tests that pinned the old behavior.
-- [ ] **2.4 Fix the Backlog bugs that change gameplay:**
+- [ ] **2.4 Collect every shape.** Every matched group is collected by its **shape family**, so the Collection never runs out.
+      The model is `original/shapecollector.html`, a flat 8×8 prototype that is frozen like the 0.9 original.
+      We take its collection and leave the rest of that prototype (tap to clear, energy, power-ups, game over).
+      - **Family.** Take the group's cells and put them in canonical form: the lexically smallest signature among the 8 rotations
+        and reflections (`getCanonicalSignature` in the prototype). This means an S and a Z are one family. This is pure code in
+        `core/`. Unit-test it on every free polyomino up to 7 cells.
+      - **Three walls, not one plane.** If a group crosses one or two of the edges where walls meet, unfold it flat across those
+        edges: cut along an edge it does not cross. An L folded over an edge is then the same family as a flat L.
+
+        A group that crosses all three edges wraps the corner and cannot lie flat. Make it a **corner family**, keyed in
+        corner coordinates up to the corner's 6 symmetries (the permutations of x, y and z). Corner families exist only in Boxed In.
+      - **What each family records.** Like the prototype, use bit fields:
+        - how many times it was found, and its discovery order
+        - the colors it was found in
+        - its orientations
+        - where it was found: on each wall, or folded over an edge
+
+        These give completions to celebrate: every color in play (the prototype's "Rainbow"), all 8 orientations, and every wall.
+        Decide which completions to keep, and which frame the orientations use on each wall.
+      - **Saved data.** Use a new key, `boxedIn_families`, compact like the prototype's `{sig: {n, b, d}}`. Save it with a short
+        debounce and on `pagehide`. The reset dialog clears it. `boxedIn_goals` keeps loading unchanged.
+      - **The 17 named Collection entries.** Decide what they become. Proposal:
+        - Bridge, Trifecta and Panel Clear stay as awards.
+        - The named shapes become names on their families, using the tetromino and pentomino letters.
+        - Fix here the two Backlog bugs about classifying shapes, which move here from 2.5: u-shape and U-shape can never be
+          discovered, and matches that fit no pattern are missing from the stats.
+      - **Collection panel.** One card per family: the shape drawn, color pips, orientation pips, walls and the count.
+        - Sort by most found, by discovery or by completion, and filter by size.
+        - Show "this session" beside "all time".
+        - Build the cards with `el()`, and render them lazily, because there can be thousands of families.
+      - **Toasts.** New families come often early on, so decide which discoveries get a toast. For example: every new family up to
+        N cells, and a counter for the rest.
+      - **Score and RNG.** Neither changes: collecting only tracks progress. Fixtures change only because the stats now count every
+        match. Re-capture them and say why in the decision log. Whether Levels (2.8) count Collection progress is decided there.
+- [ ] **2.5 Fix the Backlog bugs that change gameplay:**
       - the smart refill that mostly does nothing
-      - u-shape and U-shape, which can never be discovered
-      - matches that fit no pattern missing from the stats (decide whether a Z counts as an S)
       - the inconsistent scoring before the first click
 
       The refill fix changes the RNG stream, so the replay format gains a version field. Replays from 0.9 must still import and
       step through their saved board states. Decide whether animated playback of a 0.9 replay uses the old refill rules or is turned off.
-- [ ] **2.5 How-to-play screen.**
+- [ ] **2.6 How-to-play screen.**
       - Shown on the first visit, and from the menu after that.
       - Covers selecting and swapping (including across the edges where walls meet), matching N or more, chains, the bonuses, and
         the Collection.
       - Works with mouse and touch, and stays out of the way of play.
-- [ ] **2.6 Personal records.**
+- [ ] **2.7 Personal records.**
       - Track the best single move by points, the longest chain (the existing `maxCombo`) and the most cubes cleared in one move.
       - New fields in `boxedIn_goals` stats get defaults, so saves from 0.9 load unchanged.
       - Beating a record shows a celebration popup and sound, with the existing combo-record teaser as the model.
       - The records are listed in the Collection panel's stats.
-- [ ] **2.7 Levels.**
+- [ ] **2.8 Levels.**
       - The lifetime score sets a level, shown on the HUD with a progress bar toward the next one. Thresholds live in `config.js`.
       - Levels unlock cosmetic rewards, such as color themes, cube styles and starfields. Define the list in this step.
       - Players with progress from 0.9 start at the level their lifetime score has already earned.
       - Rewards are cosmetic only and never change the rules.
-- [ ] **2.8 Clean up Settings.** Fix the "Effects" row that only toggles spinning cubes, and remove the `flairEnabled` setting that
+- [ ] **2.9 Clean up Settings.** Fix the "Effects" row that only toggles spinning cubes, and remove the `flairEnabled` setting that
       is saved but never used. Changing the color count keeps the lifetime score by design, now that the score drives levels.
-- [ ] **2.9 Upgrade three.js** from r128 to the current release. Re-capture the render test frames, and check visually that the
+- [ ] **2.10 Upgrade three.js** from r128 to the current release. Re-capture the render test frames, and check visually that the
       game still looks the same.
-- [ ] **2.10 Accessibility.** Respect `prefers-reduced-motion` (spin, popups, particles, screen flash). Add a colorblind-safe
+- [ ] **2.11 Accessibility.** Respect `prefers-reduced-motion` (spin, popups, particles, screen flash). Add a colorblind-safe
       palette option; the letter and number symbols are already in place.
-- [ ] **2.11 Tablet polish.**
+- [ ] **2.12 Tablet polish.**
       - Touch targets and layout at tablet sizes, in portrait and landscape.
       - Selecting and swapping with touch only, and the panels on a touch screen.
       - Test on a real tablet. Touch on a phone is still unchecked from Phase 1; check it here too, as a secondary target.
-- [ ] **2.12 Release 1.0.** Run the playtest checklist on desktop and tablet, update the README, and tag `v1.0.0`.
+- [ ] **2.13 Release 1.0.** Run the playtest checklist on desktop and tablet, update the README, and tag `v1.0.0`.
 
 Ideas for after 1.0:
 - A daily challenge: the same seed for everyone and a fixed number of moves, with a score and the replay as proof. Seeded
   boards and replay files make it cheap. It would be a second mode beside endless play, not a replacement.
 - A TypeScript migration, reconsidered when Phase 2 is done.
 
-## Backlog (problems found in the original; steps 2.4 and 2.8 fix them)
+## Backlog (problems found in the original; steps 2.4, 2.5 and 2.9 fix them)
 
 - **The smart refill mostly does nothing.** `applyGravity` passes `finalGridPos` with the wall's fixed coordinate set to `0`
   (e.g. `{gridX: 0, …}` for the left wall), but cubes on that face have `-1`. As a result, same-face checks in
@@ -384,7 +418,8 @@ Ideas for after 1.0:
   - **`replay-0.9.json`** is a replay exported by the original. It is the file `replay-parity` imports, and it never changes, so
     "replays from 0.9 still import" is checked from now on.
 - 2026-12-02 (2.1): The side-by-side tests that still compare with the original live (`render-parity`, `saved-data`) are converted
-  to recordings by the step that changes what they compare: pixels in 2.9 or 2.10, saved stats in 2.6. They are not converted now.
+  to recordings by the step that changes what they compare: pixels in 2.10 or 2.11, saved stats in 2.7 (numbers as
+  renumbered when 2.4 was added). They are not converted now.
   Pixel recordings depend on the machine (fonts, GPU), while comparing with the original live does not. CI (2.2) runs the build and
   unit tests only. The e2e suite stays a local check. `smoke-game` keeps running on both pages.
 - 2026-12-02 (2.2): The game is published on GitHub Pages at https://lardratboy.github.io/boxed-in/. The user's choices:
@@ -449,3 +484,11 @@ Ideas for after 1.0:
   - A run by hand (`gh workflow run ci.yml`) makes the same check; `-f force=true` deploys regardless.
   - Note: GitHub turns off scheduled workflows in a public repo after 60 days with no activity in the repo. If the site stops
     updating after a quiet spell, re-enable the workflow in the Actions tab.
+- 2026-12-02 (2.4, planned): At the user's request, an open-ended shape collection is now step 2.4, ahead of the gameplay fixes,
+  which become 2.5. Every later step moves up by one (references in this file and `CLAUDE.md` updated).
+  - The model is `original/shapecollector.html`, the user's flat 8×8 prototype. It is added to `original/` as a frozen reference.
+    It is not served by the build and no test loads it.
+  - Its idea: collect each match by its free-polyomino family, with bit fields for colors and orientations. On three walls, a
+    group that crosses edges is unfolded flat, and a group that wraps the corner is a family of its own.
+  - Two Backlog bugs (u-shape and U-shape, and matches missing from the stats) move into 2.4, because both are about
+    classifying shapes.
