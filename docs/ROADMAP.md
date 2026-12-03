@@ -423,3 +423,7 @@ Ideas for after 1.0:
     only the deploy job sets, so local development, tests and local builds are not counted.
   - Checked before merge with `vite preview` on a desktop and an emulated iPad (Pro 11) viewport: the build boots under
     `/boxed-in/` and takes clicks and taps, with no page errors, no failed requests and no test hook.
+- 2026-12-02 (2.2): The first push to `main` failed CI, so nothing deployed. Two heavy differential unit tests (`wouldCreateMatch`
+  on 100 boards, replay session seed 11) ran past Vitest's 5 s default on the GitHub runner (5.6 to 9.4 s; about 4.6 s locally).
+  The PR's own run had passed just under the limit, and a rerun failed again. The unit-test timeout is now 30 s
+  (`vite.config.js`), for the whole suite rather than per test, so the next heavy test doesn't hit the same limit.
