@@ -8,8 +8,8 @@ edge, and chain reactions build combos.
 ## Where things are
 
 - `original/boxed-in.html`: the prototype (build 0.9). It is one 4,000-line file that loads three.js r128 from a CDN.
-  **It is frozen.** Never edit it. It is the reference that parity tests are checked against, until roadmap step 2.1
-  re-baselines the tests on the game itself.
+  **It is frozen.** Never edit it. Since step 2.1 the tests check the game against recordings of the game itself
+  (`tests/fixtures/golden/`); the original stays available as a reference (`REFERENCE=original`, `--target original`).
 - `index.html` + `src/`: the game, split into modules in Phase 1 (tag `v0.9.0-modular`). `src/main.js` is the entry point and
   wires everything together; `src/styles/index.css` imports the CSS in cascade order.
 - `docs/ROADMAP.md`: the work queue. It holds the phases, numbered steps with checkboxes, a backlog of bugs and ideas, and the decision log.
@@ -43,8 +43,13 @@ Phase 1 (the refactor into modules, with behavior parity against the original) i
 decisions (endless play, personal records, levels, a how-to-play screen, desktop and tablet on GitHub Pages) are in the roadmap.
 
 - **Change gameplay, tuning, visuals or audio only in the step that is about it.** Anything else you find goes to the Backlog.
-- **A deliberate gameplay change re-captures the fixtures in the same PR.** The decision log says what changed and why, so the
-  fixture diff is reviewed rather than waved through. Any other fixture change is a regression.
+- **A deliberate change re-records what it changes, in the same PR**: the fixtures (`npm run fixtures:capture`) for
+  gameplay, the tour recordings (`UPDATE_GOLDEN=1`) for what the UI and replay tours see. The decision log says what changed
+  and why, so the diff is reviewed rather than waved through. Any other change to a recording is a regression.
+- **Side-by-side tests against the original are converted, not deleted, when a step changes what they compare.**
+  `render-parity` (pixels) and `saved-data` (loading 0.9's saved data) still compare with the original live. The step that changes
+  pixels or what loading produces converts that test to a recording of the game, as 2.1 did for the UI and replay tours.
+  `smoke-game` keeps running on both pages.
 - **The RNG call order is part of the replay format.** Refills consume the seeded mulberry32 stream in this order:
   `pickSmartColor` → `fisherYatesShuffle` → `gameRandom`, and replays restore `rngState` for each move. A change to which or
   how many calls are made bumps the replay format version, and replays from earlier versions must still import.
@@ -92,7 +97,8 @@ src/
 tests/
   unit/                    Vitest tests: core/, plus differential tests of game/, persistence/, audio/,
                            render/ and ui/ modules against the original's code
-  fixtures/                golden data captured from the original
+  fixtures/golden/         recordings of the game: fixtures (seed-*.json), tour recordings (*-tour.json),
+                           and replay-0.9.json (a replay exported by the original; never changes)
   e2e/                     Playwright tests: parity + smoke
 ```
 
@@ -133,17 +139,20 @@ Commands (run `npx playwright install chromium` once per machine):
 - `npm run dev`: Vite dev server. The game is at `/`; the original is at `/original/boxed-in.html`.
 - `npm test`: Vitest, about 5 s. Covers the core/ unit tests and **headless parity**: every fixture replayed against `core/board.js`
   through `Board.settle()` and through the real turn flow (board, RNG state, combo level, score, and final shapes and stats).
-- `npm run test:e2e`: Playwright: the smoke test plus parity against the golden fixtures (about 6 min).
+- `npm run test:e2e`: Playwright: the smoke test plus parity against the golden fixtures (about 8 min).
   For a quick run use `npx playwright test --grep "s1000-c6|smoke"`. Parity tests `/index.html` by default;
-  `PARITY_TARGET=/original/boxed-in.html` re-checks the fixtures against the original. `smoke-game.spec.js` runs
+  `PARITY_TARGET=/original/boxed-in.html` checks whether the original still plays the fixtures. `smoke-game.spec.js` runs
   a boot test and a UI tour (every panel, toggle and replay control) on both pages, and fails on any page error.
-  `render-parity.spec.js` requires the refactor to draw the same pixels as the original (deterministic frames, seeded `Math.random`).
-  `ui-parity.spec.js` (about 2 min) plays both pages through the same tour with real mouse, touch and keyboard input (cube clicks, every
-  panel and toggle, the debug bar, replay keys) and requires the same DOM, localStorage, game state, popups, toasts and sound notes.
-  `replay-parity.spec.js` (about 1 min) requires byte-identical replay exports, imports a file exported by the original into the
-  refactor, and drives the whole replay bar over it (real clicks and a real file chooser), comparing every step.
-- `npm run fixtures:capture`: regenerate `tests/fixtures/original/` from the original (about 3 min).
-  The original is frozen, so this should never be needed. `-- --check` re-captures and compares instead of writing.
+  `render-parity.spec.js` requires the game to draw the same pixels as the original (deterministic frames, seeded `Math.random`).
+  `saved-data.spec.js` requires the game to load data saved by the original the way the original does.
+  `ui-parity.spec.js` (about 1 min) plays a tour with real mouse, touch and keyboard input (cube clicks, every panel and toggle,
+  the debug bar, replay keys) and requires the DOM, localStorage, game state, popups, toasts and sound notes of the recording.
+  `replay-parity.spec.js` (about 40 s) exports a replay, imports `replay-0.9.json` with a real file chooser, and drives the whole
+  replay bar over it, comparing every step and export with the recording.
+  The two tours compare with `tests/fixtures/golden/<name>.json` (`tests/e2e/golden.js`). `REFERENCE=original` plays the
+  same tour on the original instead, and `UPDATE_GOLDEN=1` re-records from the game.
+- `npm run fixtures:capture`: re-capture `tests/fixtures/golden/seed-*.json` from the game (about 3 min), only for a deliberate
+  gameplay change. `-- --check` re-captures and compares instead of writing; `-- --target original` captures from the original.
 - `npm run build`: production bundle in `dist/`
 - `open original/boxed-in.html`: run the prototype without a server (it loads three.js from a CDN)
 

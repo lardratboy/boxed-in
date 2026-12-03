@@ -13,6 +13,9 @@
  *   progress(): object                 goalsManager.data (shapes + stats)
  *   cubeScreenPos(ref: CubeRef): {x, y} where the live cube at ref is on screen, in CSS px
  *   selected(): CubeRef|null           the selected cube
+ *   cubes(): (CubeRef & {colorKey})[]  the cubes on the board (not matched or dying), in the game's own order
+ *   canSwap(a: CubeRef, b: CubeRef): boolean    whether the current swap mode allows swapping a and b
+ *   wouldMatch(a: CubeRef, b: CubeRef): boolean whether swapping a and b would make a match (board left as it was)
  *   swap(move: Move): void             finds both cubes by grid coords, calls trySwap
  *
  * The frozen original has no hook, so installOriginalHook() builds one from its globals
@@ -56,7 +59,8 @@ export async function prepareGame(page, { seed, settings }) {
 export async function installOriginalHook(page) {
   await page.evaluate(() => {
     /* global logicalCubes, snapshotBoard, gameRng, score, comboLevel, isProcessing,
-              gameSpeed, hasUserInteracted, goalsManager, trySwap, camera, THREE, selectedCube */
+              gameSpeed, hasUserInteracted, goalsManager, trySwap, camera, THREE, selectedCube,
+              swapMode, canSwapMoore, canSwapVonNeumann, findMatches */
     if (window.__boxedIn) return;
     const find = (r) => logicalCubes.find((c) => c.plane === r.plane && c.gridX === r.gx
       && c.gridY === r.gy && c.gridZ === r.gz && !c.isDying && c.matchPhase === 0);
@@ -76,6 +80,17 @@ export async function installOriginalHook(page) {
         if (!c) throw new Error(`cubeScreenPos: cube not found ${JSON.stringify(ref)}`);
         const p = new THREE.Vector3(c.position.x, c.position.y, c.position.z).project(camera);
         return { x: (p.x + 1) / 2 * window.innerWidth, y: (-p.y + 1) / 2 * window.innerHeight };
+      },
+      cubes: () => logicalCubes.filter((c) => !c.isDying && c.matchPhase === 0)
+        .map((c) => ({ plane: c.plane, gx: c.gridX, gy: c.gridY, gz: c.gridZ, colorKey: c.colorKey })),
+      canSwap: (a, b) => (swapMode === 'free' ? true
+        : swapMode === 'moore' ? canSwapMoore(find(a), find(b)) : canSwapVonNeumann(find(a), find(b))),
+      wouldMatch(a, b) {
+        const c1 = find(a), c2 = find(b);
+        [c1.colorKey, c2.colorKey] = [c2.colorKey, c1.colorKey];
+        const found = findMatches().length > 0;
+        [c1.colorKey, c2.colorKey] = [c2.colorKey, c1.colorKey];
+        return found;
       },
       swap(move) {
         const a = find(move.c1), b = find(move.c2);

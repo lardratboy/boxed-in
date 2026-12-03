@@ -63,7 +63,7 @@ Decisions (planned with the user on 2026-12-02):
 - **Platform:** desktop and tablet first, with mouse and touch on large screens. Phones should work but are not the target.
   Hosting is GitHub Pages.
 
-- [ ] **2.1 Re-baseline the tests.** Until now the tests compared the game with the frozen original. From here on, the game changes
+- [x] **2.1 Re-baseline the tests.** Until now the tests compared the game with the frozen original. From here on, the game changes
       on purpose, so:
       - Make `fixtures:capture` capture from `/index.html`.
       - Make the golden fixtures the record of the game as of `v0.9.0-modular`.
@@ -397,3 +397,18 @@ Ideas for after 1.0:
 - 2026-12-02 (2.0): The Phase 1 rules in `CLAUDE.md` give way to Phase 2 rules. Gameplay may change, but only in the step that is
   about it. Saved data from 0.9 keeps loading. A change to the RNG stream bumps the replay format version. A deliberate gameplay
   change re-captures the fixtures in the same PR.
+- 2026-12-02 (2.1): The tests now check the game against recordings of the game. Everything is in `tests/fixtures/golden/`:
+  - **Fixtures.** `seed-*.json` (moved from `tests/fixtures/original/`) are captured from `/index.html` by default. The capture
+    script picks moves through three new test-hook functions (`cubes`, `canSwap`, `wouldMatch`), the same on both pages, and serves
+    them with its own Vite server. Proof: `fixtures:capture --check` reported "same" for all three files when captured from the
+    original with the new picker and when captured from the game. The only change to the files is their `source` line.
+  - **Tour recordings.** `ui-parity` and `replay-parity` compare with `ui-tour.json` and `replay-tour.json`, recorded from the game
+    (`tests/e2e/golden.js`). `REFERENCE=original` still plays the tours on the original. Both modes pass, so the recordings, the
+    game and the original agree. To keep the files small and their diffs readable, big repeated values are stored once and
+    per-step element states are stored as changes (315 KB and 141 KB).
+  - **`replay-0.9.json`** is a replay exported by the original. It is the file `replay-parity` imports, and it never changes, so
+    "replays from 0.9 still import" is checked from now on.
+- 2026-12-02 (2.1): The side-by-side tests that still compare with the original live (`render-parity`, `saved-data`) are converted
+  to recordings by the step that changes what they compare: pixels in 2.9 or 2.10, saved stats in 2.6. They are not converted now.
+  Pixel recordings depend on the machine (fonts, GPU), while comparing with the original live does not. CI (2.2) runs the build and
+  unit tests only. The e2e suite stays a local check. `smoke-game` keeps running on both pages.
