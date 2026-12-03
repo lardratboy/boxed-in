@@ -34,5 +34,8 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   test: {
     include: ['tests/unit/**/*.test.js'],
+    // The differential tests replay hundreds of boards through the original's code: about 4.6 s here
+    // and up to 9.4 s on a GitHub runner, past Vitest's 5 s default.
+    testTimeout: 30_000,
   },
 }));
