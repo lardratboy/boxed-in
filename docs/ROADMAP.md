@@ -496,3 +496,7 @@ Ideas for after 1.0:
   Most of its traffic was the user's own. The Vite plugin that added it, and the deploy job's `ANALYTICS=1`, are removed.
   The frozen prototypes in `original/` still load the script, which is why the e2e tests keep blocking `cdn.counter.dev`. They
   are not published.
+- 2026-12-02 (2.3, after 2.4 was planned): At the user's request, the menu's Export Replay and Import Replay buttons are removed:
+  the replay bar already has both, and they made the menu much taller. As in 0.9, a game with no moves can't import until
+  it has played one (replay mode needs a move). `ui-tour.json` re-recorded: in 84 of 85 steps the menu's text loses the two
+  buttons, and nothing else changes. The e2e test of the menu buttons is removed.

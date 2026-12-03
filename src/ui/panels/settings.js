@@ -39,11 +39,6 @@ function renderFlair(spinningCubes) {
     btn.classList.toggle('disabled', !spinningCubes);
 }
 
-// Export needs at least one move (the live log, or the replay shown)
-function renderReplayFiles(canExport) {
-    document.getElementById('settings-replay-export').disabled = !canExport;
-}
-
 function renderSound(enabled) {
     const btn = document.getElementById('toggle-sound');
     btn.textContent = enabled ? '🔊 On' : '🔇 Off';
@@ -60,7 +55,7 @@ export function setupSettingsPanel(ctx) {
     const toggleSettings = () => {
         const el = document.getElementById('settings-overlay');
         if (el.classList.contains('visible')) { el.classList.remove('visible'); setTimeout(() => el.style.display='none',300); document.getElementById('menu-button').classList.remove('open'); }
-        else { renderReplayFiles(ctx.canExportReplay()); el.style.display='flex'; el.offsetHeight; el.classList.add('visible'); document.getElementById('menu-button').classList.add('open'); state.select(null); }
+        else { el.style.display='flex'; el.offsetHeight; el.classList.add('visible'); document.getElementById('menu-button').classList.add('open'); state.select(null); }
         sound.click();
     };
     setupButton('menu-button', toggleSettings);
@@ -117,8 +112,6 @@ export function setupSettingsPanel(ctx) {
     });
 
     setupButton('settings-replay-btn', () => { state.select(null); toggleSettings(); ctx.enterReplayMode(); });
-    setupButton('settings-replay-export', () => { ctx.exportReplay(); sound.click(); });
-    setupButton('settings-replay-import', () => { toggleSettings(); ctx.importReplay(); });
 
     // INITIALIZE UI FROM SAVED SETTINGS
     renderSymbols(gameSettings.usingNumbers);
@@ -127,7 +120,6 @@ export function setupSettingsPanel(ctx) {
     renderColorCount(gameSettings.colorCount);
     renderFlair(effects.spinningCubes);
     renderSound(sound.isEnabled());
-    renderReplayFiles(ctx.canExportReplay());
 
     return { toggleSettings };
 }
