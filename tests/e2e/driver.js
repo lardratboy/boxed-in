@@ -2,7 +2,7 @@
  * Drives a Boxed In page headlessly through the `window.__boxedIn` test hook.
  * Used by the fixture capture script (scripts/capture-fixtures.js) and the parity test.
  *
- * Hook contract (step 1.2's src/legacy.js must expose exactly this in dev builds):
+ * Hook contract (src/dev/test-hook.js exposes exactly this in dev builds):
  *   snapshotBoard(): (string|null)[]   75 color keys: left, right, floor; each a-major then b
  *   rngState(): number                 gameRng.getState()
  *   score(): number

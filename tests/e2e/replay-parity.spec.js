@@ -49,7 +49,18 @@ async function session(browser, url, importText) {
   await loadGame(page, url);
 
   const steps = [];
-  const snap = async (label, wait = 300) => { await page.waitForTimeout(wait); steps.push([label, await page.evaluate(collect)]); };
+  const snap = async (label, wait = 300) => {
+    await page.waitForTimeout(wait);
+    // The score counts up frame by frame; under load the last frame can come late, so also wait
+    // until its text has held still for 500 ms.
+    await page.waitForFunction(() => {
+      const text = document.getElementById('score').textContent, now = performance.now();
+      const w = (window.__scoreWatch ??= { text, since: now });
+      if (w.text !== text) Object.assign(w, { text, since: now });
+      return now - w.since >= 500;
+    }, null, { polling: 50, timeout: 15_000 });
+    steps.push([label, await page.evaluate(collect)]);
+  };
   const click = async (sel, label = sel, wait) => { await page.click(sel); await snap(label, wait); };
 
   for (const { move } of CASE.steps.slice(0, LIVE_MOVES)) await playMove(page, move);

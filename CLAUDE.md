@@ -9,8 +9,8 @@ edge, and chain reactions build combos.
 
 - `original/boxed-in.html`: the prototype (build 0.9). It is one 4,000-line file that loads three.js r128 from a CDN.
   **It is frozen.** Never edit it. It is the reference that parity tests are checked against.
-- `index.html` + `src/`: the game. `src/main.js` is the entry point and `src/styles/index.css` imports the CSS in cascade order.
-  `src/legacy.js` is the prototype's script, moved over unchanged. Phase 1 extracts modules from it until it is gone.
+- `index.html` + `src/`: the game, split into modules in Phase 1 (tag `v0.9.0-modular`). `src/main.js` is the entry point and
+  wires everything together; `src/styles/index.css` imports the CSS in cascade order.
 - `docs/ROADMAP.md`: the work queue. It holds the phases, numbered steps with checkboxes, a backlog of bugs and ideas, and the decision log.
 
 ## How we work
@@ -19,7 +19,7 @@ edge, and chain reactions build combos.
    If the user asks for something else, do that instead, and add it to the roadmap if it is more than trivial.
 2. Each step gets its own branch (`refactor/<slug>`, `feat/<slug>` or `fix/<slug>`) and its own PR into `main`.
    `main` must stay playable at every commit.
-3. Before you commit, check that `npm run build` and `npm test` pass (run the build first: unit tests never load `src/legacy.js`, so a syntax error there only shows up in the build). For any change people can see or hear, run the game (`npm run dev`) and check it.
+3. Before you commit, check that `npm run build` and `npm test` pass (run the build first: unit tests never load `src/main.js`, so a mistake in the wiring only shows up in the build and the e2e tests). For any change people can see or hear, run the game (`npm run dev`) and check it.
 4. Finish a step in the same PR: tick its box in `docs/ROADMAP.md`, and add a line to the
    decision log for any decision the user should know about.
 5. If you find a bug or idea outside the current step, add it to the roadmap Backlog and leave it unfixed for now.
@@ -32,7 +32,7 @@ edge, and chain reactions build combos.
    and report the results in the PR.
 9. Run `npm run test:e2e` (about 6 min, 6 workers) on its own. With other heavy jobs running at the same time, tests
    time out without any real failure. If a test fails, rerun it alone before you look for a bug.
-10. After a global rename or substitution in `src/legacy.js`, grep for parameters and local variables with the same
+10. After a global rename or substitution, grep for parameters and local variables with the same
     name that it should not have touched (in 1.5, renaming `logicalCubes` also renamed the parameter of
     `InstancedCubeRenderer.render`).
 
@@ -74,19 +74,22 @@ src/
     game-state.js          score, combo, selection, isProcessing
     turn.js                swap → match → clear → gravity → repeat (owns the timers)
     replay.js              move log, replay mode, animated replay, loading an imported replay
+    new-game.js            seed from the clock, deal the board, start the replay log
   persistence/             storage.js, settings.js, colors.js, progress.js (stats and discovered shapes),
                            track-progress.js (records live play from turn events), replay-log.js (saves the move log)
   audio/                   sound-manager.js (synth), sound-defs.js (each sound's recipe + toggle),
                            game-sounds.js (turn events -> sounds)
   render/                  scene.js (renderer, lights, camera fit), cube-renderer.js,
-                           particles.js, starfield.js, cube-animation.js (per-frame lerp/scale)
+                           particles.js, starfield.js, cube-animation.js (per-frame lerp/scale), loop.js (frame loop)
   ui/                      hud.js, bonus.js, toast.js, input.js, keyboard.js, debug.js, dom.js,
                            replay-bar.js (also the export download and import file picker),
                            panels/{settings,effects,sounds,colors,collection,reset}.js
                            (panels/context.js types the context every panel setup takes)
   styles/                  CSS split by UI area, in the original's order so the cascade is unchanged
+  dev/test-hook.js         window.__boxedIn for the e2e tests (dev builds only)
 tests/
-  unit/                    Vitest tests for core/
+  unit/                    Vitest tests: core/, plus differential tests of game/, persistence/, audio/,
+                           render/ and ui/ modules against the original's code
   fixtures/                golden data captured from the original
   e2e/                     Playwright tests: parity + smoke
 ```
@@ -145,7 +148,7 @@ Commands (run `npx playwright install chromium` once per machine):
 ## Conventions
 
 - Keep modules small (about 300 lines at most) and use named exports. Add no new globals. The only exception is a dev-only
-  `window.__boxedIn` hook that Playwright uses. Its contract is documented at the top of `tests/e2e/driver.js`.
+  `window.__boxedIn` hook that Playwright uses (`src/dev/test-hook.js`). Its contract is documented at the top of `tests/e2e/driver.js`.
 - Constants such as grid size, spacing, timings and score values live in `src/config.js`. Logic contains no magic numbers.
 - Text inserted into the DOM from data goes through `textContent`, or is escaped first.
 - When you extract a self-contained function from the original, add a differential unit test: load the original's

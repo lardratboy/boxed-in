@@ -115,3 +115,14 @@ export function fitCameraToBoard(camera, sw, sh) {
     camera.lookAt(cameraTarget);
     camera.updateMatrixWorld();
 }
+
+/**
+ * Fit the camera once the page has laid out (next task), and refit with the renderer's size on
+ * every window resize. The original's startup fit and resize handler.
+ * @param {THREE.WebGLRenderer} renderer @param {THREE.PerspectiveCamera} camera
+ */
+export function keepCameraFitted(renderer, camera) {
+    const fitCamera = () => fitCameraToBoard(camera, window.innerWidth, window.innerHeight);
+    setTimeout(fitCamera, 0);
+    window.addEventListener('resize', () => { renderer.setSize(window.innerWidth, window.innerHeight); fitCamera(); });
+}
