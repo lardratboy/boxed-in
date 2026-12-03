@@ -44,6 +44,7 @@ describe('storage keys', () => {
   it('are the ones the prototype used', () => {
     expect(STORAGE_KEYS).toEqual({
       settings: 'boxedIn_settings', colors: 'boxedIn_colors', progress: 'boxedIn_goals', replay: 'boxedin-replay',
+      families: 'boxedIn_families', // new in 2.4
     });
   });
 });
@@ -138,22 +139,25 @@ describe('ColorManager survives bad saved colors (fixed in 2.3)', () => {
   });
 });
 
-// Cubes for recordMatch: a few known shapes on one face, plus groups spanning faces.
+// Cubes for recordMatch: a few shapes on one face, plus groups spanning faces.
 const floor = (x, z) => ({ plane: 'floor', gridX: x, gridY: -1, gridZ: z });
 const left = (y, z) => ({ plane: 'left', gridX: -1, gridY: y, gridZ: z });
+const right = (x, y) => ({ plane: 'right', gridX: x, gridY: y, gridZ: -1 });
 const GROUPS = [
   [floor(0, 0), floor(1, 0), floor(2, 0)],                          // line-3
   [floor(0, 0), floor(1, 0), floor(2, 0), floor(1, 1)],             // t-shape
-  [floor(0, 0), floor(1, 0), floor(1, 1), floor(2, 1)],             // Z: not recognized, not counted
+  [floor(0, 0), floor(1, 0), floor(1, 1), floor(2, 1)],             // Z: 0.9 did not count it at all
   [floor(0, 0), floor(1, 0), floor(0, 1), floor(1, 1)],             // square
   [left(0, 0), floor(0, 0), floor(0, 1)],                            // bridge
-  [floor(0, 0), floor(0, 1), floor(0, 2), floor(0, 3), floor(0, 4), floor(1, 4)], // 6 cells: blob
+  [floor(0, 0), floor(0, 1), floor(0, 2), floor(0, 3), floor(0, 4), floor(1, 4)], // 6 cells: 0.9's blob
+  [left(0, 0), right(0, 0), floor(0, 0)],                            // trifecta
 ];
+const AWARD_KEYS = ['bridge', 'trifecta', 'panel-clear'];
 
 describe('Progress loads what the original loads', () => {
   const full = (() => {
-    const p = Ours.Progress(memoryStorage());
-    p.recordMatch(GROUPS[0]); p.recordBoxedIn(); p.updateMaxCombo(7); p.data.stats.lifetimeScore = 12345;
+    const p = Original.Progress(memoryStorage());
+    p.recordMatch(GROUPS[0]); p.recordMatch(GROUPS[4]); p.recordBoxedIn(); p.updateMaxCombo(7); p.data.stats.lifetimeScore = 12345;
     return JSON.stringify(p.data);
   })();
   const old = JSON.parse(full);
@@ -161,25 +165,41 @@ describe('Progress loads what the original loads', () => {
   delete old.shapes.bridge; delete old.shapes['panel-clear']; delete old.shapes.blob;
   const cases = {
     'nothing saved': undefined,
-    'a full save': full,
+    'a full 0.9 save': full,
     'an older save missing newer stats and shapes': JSON.stringify(old),
     'a save with no shapes object (the original falls back to defaults)': JSON.stringify({ stats: {} }),
     'corrupt JSON': '{"shapes"',
   };
-  it.each(Object.entries(cases))('%s', (_, saved) => {
+  // Since 2.4 the defaults hold only the awards: a missing 0.9 named shape is no longer added.
+  it.each(Object.entries(cases))('%s, apart from the named shapes it lacks', (_, saved) => {
     const k = STORAGE_KEYS.progress;
-    expect(Ours.Progress(store(k, saved)).data).toEqual(Original.Progress(store(k, saved)).data);
+    const ours = Ours.Progress(store(k, saved)).data, theirs = Original.Progress(store(k, saved)).data;
+    let savedShapes;
+    try { savedShapes = JSON.parse(saved).shapes; } catch { /* nothing saved, or corrupt: defaults */ }
+    const keep = new Set([...AWARD_KEYS, ...Object.keys(savedShapes ?? {})]);
+    const expected = { ...theirs, shapes: Object.fromEntries(Object.entries(theirs.shapes).filter(([key]) => keep.has(key))) };
+    expect(ours).toEqual(expected);
+  });
+
+  it('keeps the 0.9 named shapes of a save as they are, and saves them back', () => {
+    const s = store(STORAGE_KEYS.progress, full);
+    const p = Ours.Progress(s);
+    p.recordMatch(GROUPS[0]);
+    const saved = JSON.parse(s.getItem(STORAGE_KEYS.progress));
+    expect(saved.shapes).toEqual({ ...JSON.parse(full).shapes });
   });
 });
 
-describe('Progress records what the original records', () => {
+describe('Progress records what the original records, apart from matches (2.4)', () => {
   it('for a random sequence of 400 events, with identical saved JSON after each', () => {
     const a = memoryStorage(), b = memoryStorage();
     const foundOurs = [], foundTheirs = [];
     const ours = Ours.Progress(a, foundOurs), theirs = Original.Progress(b, foundTheirs);
+    // The same starting shapes, so the saved JSON can be compared whole.
+    a.setItem(STORAGE_KEYS.progress, JSON.stringify(theirs.data));
+    ours.data = ours.load();
     const rng = mulberry32(5);
     const events = [
-      (m) => m.recordMatch(GROUPS[Math.floor(rng() * GROUPS.length)]),
       (m) => m.recordBoxedIn(), (m) => m.recordTripleThreat(), (m) => m.recordSmartMove(),
       (m) => m.recordLineClears(1 + Math.floor(rng() * 3)), (m) => m.recordPanelClear(),
       (m) => m.updateMaxCombo(Math.floor(rng() * 20)),
@@ -195,31 +215,45 @@ describe('Progress records what the original records', () => {
     }
     expect(ours.data).toEqual(theirs.data);
     expect(foundOurs).toEqual(foundTheirs);
-    expect(foundOurs.length).toBeGreaterThan(3);
+    expect(foundOurs).toEqual(['panel-clear']);
   });
+});
 
-  it('sorts the Collection the same way for every sort order', () => {
-    const ours = Ours.Progress(memoryStorage()), theirs = Original.Progress(memoryStorage());
-    for (const [i, g] of [GROUPS[0], GROUPS[3], GROUPS[0], GROUPS[4], GROUPS[1]].entries()) {
-      vi.advanceTimersByTime(60_000 * (i + 1));
-      ours.recordMatch(g); theirs.recordMatch(g);
-    }
-    for (const sortBy of ['count', 'date', 'name']) expect(ours.getSortedGoals(sortBy)).toEqual(theirs.getSortedGoals(sortBy));
-  });
-
-  // Pins a prototype quirk kept for parity (docs/ROADMAP.md Backlog): a match whose shape
-  // classifyShape doesn't recognize (here a Z) is not counted in the stats at all.
-  it('does not count unrecognized shapes in totalMatches or totalCubesCleared (prototype quirk)', () => {
+describe('Progress.recordMatch (2.4)', () => {
+  it('counts every match in the stats, whatever its shape (0.9 skipped the ones it did not recognize)', () => {
     const p = Ours.Progress(memoryStorage());
-    p.recordMatch(GROUPS[2]);
-    expect(p.data.stats.totalMatches).toBe(0);
-    expect(p.data.stats.totalCubesCleared).toBe(0);
+    for (const g of GROUPS) p.recordMatch(g);
+    expect(p.data.stats.totalMatches).toBe(GROUPS.length);
+    expect(p.data.stats.totalCubesCleared).toBe(GROUPS.flat().length);
+  });
+
+  it('counts a group on two walls as a Bridge and on three as a Trifecta, each announced the first time', () => {
+    const found = [];
+    const s = memoryStorage();
+    const p = Ours.Progress(s, found);
+    p.recordMatch(GROUPS[0]);
+    expect(found).toEqual([]);
+    p.recordMatch(GROUPS[4]); p.recordMatch(GROUPS[4]); p.recordMatch(GROUPS[6]);
+    expect(found).toEqual(['bridge', 'trifecta']);
+    expect(p.data.shapes.bridge).toEqual({ count: 2, firstDate: '2026-03-04T05:06:07.000Z' });
+    expect(p.data.shapes.trifecta.count).toBe(1);
+    expect(Object.keys(p.data.shapes)).toEqual(AWARD_KEYS);
+    expect(JSON.parse(s.getItem(STORAGE_KEYS.progress))).toEqual(p.data);
+  });
+
+  it('counts a panel clear as before', () => {
+    const found = [];
+    const p = Ours.Progress(memoryStorage(), found);
+    p.recordPanelClear(); p.recordPanelClear();
+    expect(p.data.shapes['panel-clear'].count).toBe(2);
+    expect(p.data.stats.panelClears).toBe(2);
+    expect(found).toEqual(['panel-clear']);
   });
 
   it('reset clears everything and saves', () => {
     const s = memoryStorage();
     const p = Ours.Progress(s);
-    p.recordMatch(GROUPS[0]);
+    p.recordMatch(GROUPS[4]);
     p.reset();
     expect(p.data).toEqual(p.getDefaultData());
     expect(JSON.parse(s.getItem(STORAGE_KEYS.progress))).toEqual(p.data);

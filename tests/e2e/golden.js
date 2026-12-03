@@ -1,6 +1,7 @@
 /**
- * Recorded expectations for the e2e tours (ui-parity, replay-parity). A tour plays the game and
- * collects what it showed at every step; the test compares that with a reference:
+ * Recorded expectations for the e2e tours (ui-parity, replay-parity) and saved-data's Collection.
+ * A tour plays the game and collects what it showed at every step; the test compares that with a
+ * reference:
  *
  *   (default)          tests/fixtures/golden/<name>.json, recorded from the game itself
  *   REFERENCE=original the same tour played live on the frozen original (the Phase 1 check;
@@ -15,7 +16,7 @@
  *    once in a `shared` table and referenced as {"$shared": n};
  *  - `delta`: a step's object under one of these keys lists only the entries that changed since
  *    the previous step, as {"$delta": {...}}.
- * Steps are `result.steps`, an array of [label, snapshot].
+ * Steps are `result.steps`, an array of [label, snapshot]; a recording without steps has none.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -86,6 +87,10 @@ function unpack({ shared, value }) {
 function format(name, packed) {
   const lines = (arr) => arr.map((x) => `    ${JSON.stringify(x)}`).join(',\n');
   const { steps, ...rest } = packed.value;
+  const fields = [
+    ...(steps ? [`    "steps": [\n${lines(steps)}\n    ]`] : []),
+    ...Object.entries(rest).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`),
+  ];
   return `{
   "name": ${JSON.stringify(name)},
   "note": "Recorded from the game by UPDATE_GOLDEN=1 (tests/e2e/golden.js). Do not edit by hand.",
@@ -93,10 +98,7 @@ function format(name, packed) {
 ${lines(packed.shared)}
   ],
   "result": {
-    "steps": [
-${lines(steps ?? [])}
-    ],
-${Object.entries(rest).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')}
+${fields.join(',\n')}
   }
 }
 `;

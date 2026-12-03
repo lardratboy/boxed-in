@@ -1,11 +1,16 @@
 import { test, expect } from '@playwright/test';
 import { loadFixtures } from '../fixtures/fixtures.js';
 import { installOriginalHook, loadGame, playMove, prepareGame, useOfflineAssets } from './driver.js';
+import { reference } from './golden.js';
 
 /**
  * Data saved by the prototype must keep working. Play the original until it has saved
  * real settings, colors and progress, then load that saved data into both the original
  * and the refactored game and require that everything the player sees from it is the same.
+ *
+ * Except the Collection: since 2.4 the game shows the families its 0.9 named shapes became,
+ * the awards and new stats. What the game shows there is compared with a recording of the
+ * game (tests/fixtures/golden/saved-data.json; UPDATE_GOLDEN=1 re-records it, golden.js).
  */
 const ORIGINAL = '/original/boxed-in.html';
 const GAME = '/index.html';
@@ -18,6 +23,15 @@ const click = (page, sel) => page.locator(sel).dispatchEvent('click');
 async function saveFromOriginal(page) {
   await useOfflineAssets(page);
   await prepareGame(page, { seed: SEED, settings: CASE.settings });
+  // Saved dates (each shape's firstDate) tick one second per `new Date()`: two shapes found in the
+  // same millisecond would otherwise tie, and the families' discovery order (2.4) would vary by run.
+  await page.addInitScript(() => {
+    const Real = Date, now = Date.now;
+    let t = Real.UTC(2025, 0, 1);
+    // eslint-disable-next-line no-global-assign
+    Date = class extends Real { constructor(...a) { super(...(a.length ? a : [t += 1000])); } };
+    Date.now = now;
+  });
   await loadGame(page, ORIGINAL);
   for (const step of CASE.steps.slice(0, 20)) await playMove(page, step.move);
 
@@ -62,8 +76,14 @@ async function viewWithSavedData(browser, url, saved) {
   }
   view.board = await page.evaluate(() => window.__boxedIn.snapshotBoard());
   await click(page, '#settings-goals-btn');
-  view.collection = await text('#goals-list');
-  view.stats = await text('#goals-stats');
+  view.collection = {
+    list: await text('#goals-list'),
+    stats: await text('#goals-stats'),
+    ...(await page.locator('#goals-summary').count() && {
+      summary: await text('#goals-summary'),
+      families: await page.evaluate(() => window.__boxedIn.families()),
+    }),
+  };
   await click(page, '#goals-close');
   await click(page, '#settings-colors-btn');
   view.colors = await page.locator('#colors-list input').evaluateAll((els) => els.map((e) => e.value));
@@ -90,8 +110,16 @@ test('the game loads data saved by the original exactly as the original does', a
   expect(original.score).not.toBe('Score: 0');
   expect(original.colors).toContain('#123456');
   expect(original.sounds).toContain('Off');
-  expect(original.collection).not.toMatch(/^(\?\?\?\s*)+$/);
+  expect(original.collection.list).not.toMatch(/^(\?\?\?\s*)+$/);
   expect(original.errors).toEqual([]);
 
-  expect(game).toEqual(original);
+  const { collection, ...rest } = game;
+  const { collection: originalCollection, ...originalRest } = original;
+  expect(rest).toEqual(originalRest);
+
+  // The 0.9 named shapes became families. (With REFERENCE=original there is nothing to compare this with.)
+  const expected = await reference('saved-data', collection, async () => collection);
+  expect(collection).toEqual(expected);
+  expect(Object.keys(collection.families).length).toBeGreaterThan(2);
+  expect(originalCollection.stats).toContain('Lifetime Score');
 });

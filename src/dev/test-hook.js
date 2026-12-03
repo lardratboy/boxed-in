@@ -13,9 +13,10 @@ const ref = (c) => ({ plane: c.plane, gx: c.gridX, gy: c.gridY, gz: c.gridZ });
 /**
  * @param {{ board: import('../core/board.js').Board, state: import('../game/game-state.js').GameState,
  *           turn: import('../game/turn.js').Turn, progress: import('../persistence/progress.js').Progress,
+ *           families: import('../persistence/families.js').FamilyCollection,
  *           camera: THREE.Camera, rules: { swapMode: string } }} deps
  */
-export function installTestHook({ board, state, turn, progress, camera, rules }) {
+export function installTestHook({ board, state, turn, progress, families, camera, rules }) {
     const findCube = (r) => board.cubes.find(c => c.plane === r.plane && c.gridX === r.gx
         && c.gridY === r.gy && c.gridZ === r.gz && !c.isDying && c.matchPhase === 0);
     window.__boxedIn = {
@@ -27,6 +28,7 @@ export function installTestHook({ board, state, turn, progress, camera, rules })
         setGameSpeed: (v) => { state.gameSpeed = v; },
         setUserInteracted: (v) => { state.hasUserInteracted = v; },
         progress: () => JSON.parse(JSON.stringify(progress.data)),
+        families: () => JSON.parse(JSON.stringify(families.families)),
         selected: () => (state.selectedCube ? ref(state.selectedCube) : null),
         cubeScreenPos(r) {
             const c = findCube(r);

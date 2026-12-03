@@ -5,6 +5,7 @@ import { Emitter } from '../../src/game/events.js';
 import { GameState } from '../../src/game/game-state.js';
 import { Turn } from '../../src/game/turn.js';
 import { Progress } from '../../src/persistence/progress.js';
+import { FamilyCollection } from '../../src/persistence/families.js';
 import { trackProgress } from '../../src/persistence/track-progress.js';
 import { encodeBoard, loadFixtures } from '../fixtures/fixtures.js';
 import { manualClock } from './manual-clock.js';
@@ -18,8 +19,8 @@ import { memoryStorage } from './original-source.js';
  *   loop the turn flow performs (its timers only add animation). Board, RNG state and
  *   combo level (rounds with matches) after every move.
  * - turn flow: the real Turn, with its timers on a manual clock and progress tracking on
- *   in-memory storage. Adds the score after every move and the final shape counts and
- *   stats, so this covers scoring, bonuses and the Collection as well.
+ *   in-memory storage. Adds the score after every move and the final award counts, stats
+ *   and shape families, so this covers scoring, bonuses and the Collection as well.
  */
 const fixtures = loadFixtures();
 
@@ -54,8 +55,11 @@ describe.each(fixtures.map((f) => [f.seed, f]))('seed %s', (_, fixture) => {
     const events = new Emitter();
     const state = new GameState(events);
     const progress = new Progress(memoryStorage());
-    trackProgress(events, progress);
     const clock = manualClock();
+    const families = new FamilyCollection({
+      storage: memoryStorage(), colorsInPlay: () => rulesFor(c).colorKeys, schedule: clock.schedule, cancel: () => {},
+    });
+    trackProgress(events, progress, families);
     const turn = new Turn({ board, state, events, rules: { swapMode: c.settings.swapMode }, schedule: clock.schedule });
     const read = () => ({
       board: encodeBoard(board.snapshot()), score: state.score,
@@ -76,6 +80,6 @@ describe.each(fixtures.map((f) => [f.seed, f]))('seed %s', (_, fixture) => {
       expect(read(), `after move ${i + 1}: ${JSON.stringify(move)}`).toEqual(expected);
     }
     const shapes = Object.fromEntries(Object.entries(progress.data.shapes).map(([k, v]) => [k, v.count]));
-    expect({ shapes, stats: progress.data.stats }, 'final shapes and stats').toEqual(c.progress);
+    expect({ shapes, stats: progress.data.stats, families: families.families }, 'final awards, stats and families').toEqual(c.progress);
   });
 });

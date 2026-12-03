@@ -1,41 +1,89 @@
 /**
- * The "New! <shape> discovered" toast. Discoveries queue and show one at a time, each
- * with the Goal Discovered jingle. The toast half of the original GoalsManager, moved
- * (its text is built with createElement since 2.3). Its timings are real time (not scaled
- * by gameSpeed), as in the original.
+ * The Collection toast: "New! <name> discovered" and completions. Toasts queue and show one at
+ * a time, each with the Goal Discovered jingle. Its timings are real time (not scaled by
+ * gameSpeed), as in the original.
+ *
+ * Which finds get a toast (2.4): each award the first time; each new family up to
+ * COLLECTION.toastMaxCells cells, or named, or at the corner; and each completion. Other new
+ * families share one "+N new shapes" toast (while it waits in the queue, more add to it), and so
+ * does every new family while COLLECTION.toastMaxWaiting toasts already wait, so a burst of
+ * discoveries early on does not keep toasting long after the moves that made them.
  */
+import { COLLECTION } from '../config.js';
+import { FAMILY_NAMES, isCornerFamily } from '../core/families.js';
 import { el } from './dom.js';
+import { drawFamily } from './shape-drawing.js';
 
 const TOAST_SHOW_MS = 2500;
 const TOAST_GAP_MS = 300;
 
+/** What each completion says. */
+export const COMPLETION_TOASTS = {
+    rainbow: { icon: '🌈', title: 'Rainbow!', text: (name) => ` ${name} in every color` },
+    orientations: { icon: '🔄', title: 'Every Way!', text: (name) => ` ${name} in all its orientations` },
+    walls: { icon: '🧱', title: 'Every Wall!', text: (name) => ` ${name} on all three walls` },
+};
+
+/**
+ * @typedef {{ icon: string | (() => Element), title: string, text: string, more?: number }} Toast
+ *   more: set on the shared toast for big new families (how many it counts)
+ */
+
+/** Whether a new family gets a toast of its own. @param {import('../persistence/families.js').Find} find */
+export const announcesFamily = (find) => find.size <= COLLECTION.toastMaxCells || isCornerFamily(find.sig) || FAMILY_NAMES.has(find.sig);
+
 export class ShapeToast {
     /**
-     * @param {{ shapes: Record<string, { name: string, icon: string }>,
+     * @param {{ awards: Record<string, { name: string, icon: string }>,
      *           sound: { goalDiscovered(): void } }} deps
      */
-    constructor({ shapes, sound }) {
-        this.shapes = shapes;
+    constructor({ awards, sound }) {
+        this.awards = awards;
         this.sound = sound;
+        /** @type {Toast[]} */
         this.toastQueue = [];
         this.isShowingToast = false;
     }
 
-    /** @param {string} key  a shape key (core/shapes.js) */
-    queueToast(key) {
-        this.toastQueue.push(key);
+    /** @param {string} key  an award key (core/awards.js) */
+    queueAward(key) {
+        const award = this.awards[key];
+        this.queue({ icon: award.icon, title: 'New!', text: ` ${award.name} discovered` });
+    }
+
+    /** @param {import('../persistence/families.js').Find} find */
+    queueFind(find) {
+        if (find.isNew && announcesFamily(find) && this.toastQueue.length < COLLECTION.toastMaxWaiting) {
+            this.queue({ icon: () => drawFamily(find.sig, { size: 30 }), title: 'New!', text: ` ${find.name} discovered` });
+        } else if (find.isNew) {
+            const last = this.toastQueue[this.toastQueue.length - 1];
+            if (last?.more) last.more++;
+            else this.queue({ icon: '✨', title: '', text: '', more: 1 });
+        }
+        for (const c of find.completed) {
+            const t = COMPLETION_TOASTS[c];
+            this.queue({ icon: t.icon, title: t.title, text: t.text(find.name) });
+        }
+    }
+
+    /** @param {Toast} toast */
+    queue(toast) {
+        this.toastQueue.push(toast);
         if (!this.isShowingToast) this.showNextToast();
     }
 
     showNextToast() {
         if (!this.toastQueue.length) { this.isShowingToast = false; return; }
         this.isShowingToast = true;
-        const key = this.toastQueue.shift();
-        const shape = this.shapes[key];
+        const t = this.toastQueue.shift();
+        const title = t.more ? `+${t.more}` : t.title;
+        const text = t.more ? ` new ${t.more > 1 ? 'shapes' : 'shape'} in the Collection` : t.text;
 
         const toast = document.getElementById('goal-toast');
-        toast.querySelector('.toast-icon').textContent = shape.icon;
-        toast.querySelector('.toast-text').replaceChildren(el('strong', { text: 'New!' }), ` ${shape.name} discovered`);
+        const icon = toast.querySelector('.toast-icon');
+        if (typeof t.icon === 'function') icon.replaceChildren(t.icon());
+        else icon.textContent = t.icon;
+        toast.querySelector('.toast-text').replaceChildren(el('strong', { text: title }), text);
         this.sound.goalDiscovered();
         toast.classList.add('visible');
 

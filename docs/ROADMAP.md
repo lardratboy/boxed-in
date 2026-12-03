@@ -87,7 +87,7 @@ Decisions (planned with the user on 2026-12-02):
       Also: fragile saved colors, particles that keep the old colors, the panels' `innerHTML` templates (`createElement` and
       `textContent` instead), sound previews cut short while sound is off, and changing the color count mid-chain. Each fix gets a
       test. Remove the tests that pinned the old behavior.
-- [ ] **2.4 Collect every shape.** Every matched group is collected by its **shape family**, so the Collection never runs out.
+- [x] **2.4 Collect every shape.** Every matched group is collected by its **shape family**, so the Collection never runs out.
       The model is `original/shapecollector.html`, a flat 8×8 prototype that is frozen like the 0.9 original.
       We take its collection and leave the rest of that prototype (tap to clear, energy, power-ups, game over).
       - **Family.** Take the group's cells and put them in canonical form: the lexically smallest signature among the 8 rotations
@@ -159,7 +159,7 @@ Ideas for after 1.0:
   boards and replay files make it cheap. It would be a second mode beside endless play, not a replacement.
 - A TypeScript migration, reconsidered when Phase 2 is done.
 
-## Backlog (problems found in the original; steps 2.4, 2.5 and 2.9 fix them)
+## Backlog (problems found in the original; steps 2.5 and 2.9 fix them)
 
 - **The smart refill mostly does nothing.** `applyGravity` passes `finalGridPos` with the wall's fixed coordinate set to `0`
   (e.g. `{gridX: 0, …}` for the left wall), but cubes on that face have `-1`. As a result, same-face checks in
@@ -170,18 +170,14 @@ Ideas for after 1.0:
   next to it opens the full Effects panel. This is confusing.
 - The `flairEnabled` / `flairSettings.enabled` setting is loaded but never used.
 - Replays keep only the last 25 moves (`maxWindow`).
-- **u-shape and U-shape can never be discovered.** They are rotations of c-shape and C-shape, which `classifyShape`
-  checks first, so 2 of the 17 Collection entries are impossible to earn. Fix options: drop them, or make one pair
-  orientation-specific. Unit tests in `tests/unit/shapes.test.js` pin this.
-- **Matches that fit no pattern are missing from the stats.** `classifyShape` returns null for groups of 5 or fewer cells
-  that match no pattern (the mirrored S, i.e. a Z; a 3-cube corner; most 5-cube shapes), and `recordMatch` returns before
-  counting `totalMatches` and `totalCubesCleared`. Score is not affected. Decide whether Z should count as an S.
 - **Scoring before the first click is inconsistent.** Until `hasUserInteracted` is set, Smart Move, Line Clear and Panel Clear
   are skipped, but Boxed In, Triple Threat and the chain score still count. It is latent, because the only turn that runs before a click is
   the load-time check, on a board that `reset()` has already settled. Pinned in `tests/unit/scoring.test.js` and `turn.test.js`.
 - The move log saved under `boxedin-replay` is never read back. It is write-only.
 - `src/game/replay.js` is 375 lines, over the ~300 guideline (330 before 2.3). Split the move log (`startLog`, `recordMove`,
   `recordSnapshot`, `exportData`) into its own module.
+- The Collection panel's stats (11 rows of 2) take about half the panel on a short window (1280×800 shows two rows of cards).
+  Consider folding them away or moving them to their own tab (found in 2.4; for 2.12 tablet polish).
 
 ## Decision log
 
@@ -500,3 +496,54 @@ Ideas for after 1.0:
   the replay bar already has both, and they made the menu much taller. As in 0.9, a game with no moves can't import until
   it has played one (replay mode needs a move). `ui-tour.json` re-recorded: in 84 of 85 steps the menu's text loses the two
   buttons, and nothing else changes. The e2e test of the menu buttons is removed.
+- 2026-12-02 (2.4): Every live match is now collected by its **shape family** (`core/polyomino.js`, `core/families.js`), so the
+  Collection never runs out. The choices made in this step:
+  - **Family.** The free polyomino: the smallest signature of the 8 rotations and reflections, as in the prototype, so S and Z
+    (and L and J) are one family. A group across one or two edges is unfolded flat across the edges it crosses, cut along one it
+    does not cross. A group that crosses all three edges is a **corner family**, keyed by its 3D cells up to the 6 axis
+    permutations, with 6 orientation bits instead of 8.
+  - **Orientation frames.** Each wall is read the way the player sees it: up is up on the left and right walls, and the floor is
+    read as if folded down below the right wall. The left/right and right/floor edges then join seamlessly, and the left/floor
+    edge meets at a quarter turn (three right angles meet at a corner). A group crossing that edge has one side turned: the floor
+    if it also crosses left/right, the left wall if it also crosses right/floor, else the side with fewer of its cells.
+  - **What a family records** is one 32-bit number: colors (bit = index in `COLOR_KEYS`), orientations, and places (left, right,
+    floor, folded). Saved under the new key `boxedIn_families` as `{sig: {n, b, d}}`, at most 1 s after a find and at once on
+    `pagehide` or when the page is hidden. The reset dialog clears it. "This session" (since the page loaded) is kept in memory.
+  - **Completions kept: all three.** Rainbow (every color *in play now*, so adding colors makes it incomplete again), every
+    orientation, and every wall (left, right and floor; flat families only, so a shape too big for one wall can never complete
+    it). Each gets a toast the first time, but never on the find that discovers the family (a square has every orientation at once).
+  - **The 17 named entries.** Bridge, Trifecta and Panel Clear stay as awards, counted in `boxedIn_goals.shapes` as before and
+    listed in the stats. The named shapes became names on families: Line (3)/(4)/(5), Elbow (new: 0.9 never counted the 3-cube
+    corner), Square, T-, S- and L-Shape, Plus, U-Shape (0.9's c- and u-Shape), Big U (C- and U-Shape), and the other pentominoes by
+    letter. Other families are named by size ("6-cube shape", "4-cube corner"). Blob is gone. The two Backlog bugs are fixed: the
+    u-shapes are now the c-shapes' families, and every match counts in `totalMatches` and `totalCubesCleared`.
+  - **0.9 saves.** When nothing is saved under `boxedIn_families`, a 0.9 save's named shapes seed the families: counts add up (L
+    with J, c with u), discovery order follows the earliest `firstDate`, and colors, orientations and places start empty. The 0.9
+    named shapes stay in `boxedIn_goals` untouched and are no longer counted; new saves hold only the three awards there.
+  - **Toasts.** Each award the first time, each completion, and each new family up to 5 cells, named, or at the corner. Other new
+    families share one "+N new shapes" toast, and so does every new family while 2 toasts already wait (`COLLECTION` in
+    `config.js`). In the UI tour, three moves first queued 9 toasts (about 25 s); the cap makes that 6.
+  - **Collection panel.** One card per family: the shape drawn (corner families in 3D, from the camera's direction), its name,
+    color pips for the colors in play, orientation pips (rotations | reflections), the walls it was found on, its count and its
+    completion badges. All Time / This Session tabs, Most Found / Newest / Completion sorts, a size filter, and a summary line.
+    Cards are built with `el()` and rendered 48 at a time as the list scrolls.
+- 2026-12-02 (2.4): Score and RNG do not change. The fixtures were re-captured because progress now records more. A script compared
+  the old and new files: everything but each case's `progress` is identical, and within it only `totalMatches` and
+  `totalCubesCleared` changed (in 78 of 81 cases), the shapes are the three awards with unchanged counts, and the families are new
+  (1,321 records). The fixtures now record the families too, one per line, and headless parity checks them for every case.
+- 2026-12-02 (2.4): Tests.
+  - New unit tests check families from first principles rather than against `shapecollector.html` (no test loads it): every fixed
+    polyomino up to 7 cells groups into the 1, 1, 2, 5, 12, 35, 108 free ones, and orientation bits split evenly among a family's
+    members. 3,000 random connected groups across the edges unfold with exactly their board neighbors, and corner families
+    agree under all 6 symmetries. The 0.9 mapping is checked against 0.9's own `classifyShape` for every polyomino on a wall.
+  - `shapes.test.js` is gone with `classifyShape`. The `Progress` differential test against the original now leaves out
+    `recordMatch` (new behavior, tested on its own) and `getSortedGoals` (removed), and loading compares everything but the
+    named shapes a save lacks (the defaults now hold only the awards).
+  - `ui-tour.json` re-recorded: the game state is identical in every step. The changes are the Collection's panel and controls,
+    progress storage (awards only, every match counted: 51 cubes become 73 after six moves) and the new families key, and the
+    toasts. The tour now also clicks the new sorts, the session tab and the size filter.
+  - `saved-data` now compares the game's Collection with a recording (`saved-data.json`: a real 0.9 save becomes 5 families),
+    and everything else with the original live, as before. Its 0.9 save now gets dates that tick per `new Date()`. With the real
+    clock, two shapes found in the same millisecond tied, and the families' order changed between runs (seen while recording).
+  - `smoke-game` checks the new panel on the game. New `collection.spec.js` (game only): a 531-family collection rendering page by
+    page, the size filter and sorts, a 0.9 save's families, a find that only `pagehide` saves, and reset.

@@ -1,37 +1,82 @@
 /**
- * The Collection panel: every shape (undiscovered ones hidden) with its count and date,
- * in one of three sort orders, plus the lifetime stats. The panel half of the original
- * GoalsManager, moved; rows are built with createElement (2.3).
+ * The Collection panel: one card per shape family found (ui/collection-cards.js), all time or
+ * this session, sorted by most found, newest or completion, and filtered by size; then the
+ * lifetime stats and awards. Cards render a page at a time as the list scrolls, because a
+ * player can collect thousands of families.
  *
  * @typedef {import('./context.js').UiContext} UiContext
+ * @typedef {{ scope: 'all'|'session', sort: 'count'|'newest'|'completion', size: string }} View
  */
+import { COLLECTION } from '../../config.js';
+import { completionScore, completions, familySize, isCornerFamily } from '../../core/families.js';
+import { familyCard } from '../collection-cards.js';
 import { el, setupButton } from '../dom.js';
 
-/**
- * @param {import('../../persistence/progress.js').Progress} progress
- * @param {'count'|'date'|'name'} [sortBy]
- */
-export function renderCollection(progress, sortBy = 'count') {
-    const list = document.getElementById('goals-list');
-    const stats = document.getElementById('goals-stats');
-    const goals = progress.getSortedGoals(sortBy);
+/** Size filter values: 'all', a cell count, '7+' or 'corner'. @param {string} size */
+function sizeFilter(size) {
+    if (size === 'all') return () => true;
+    if (size === 'corner') return (f) => isCornerFamily(f.sig);
+    if (size.endsWith('+')) return (f) => familySize(f.sig) >= parseInt(size, 10);
+    return (f) => familySize(f.sig) === parseInt(size, 10);
+}
 
-    list.replaceChildren(...goals.map(g => {
-        const discovered = g.count > 0;
-        const dateStr = g.firstDate ? new Date(g.firstDate).toLocaleDateString() : 'Not yet';
-        return el('div', { className: 'goal-item' }, [
-            el('span', { className: 'goal-icon', text: discovered ? g.icon : '❓' }),
-            el('div', { className: 'goal-info' }, [
-                el('div', { className: discovered ? 'goal-name' : 'goal-name undiscovered', text: discovered ? g.name : '???' }),
-                el('div', { className: 'goal-detail', text: discovered ? dateStr : 'Keep matching!' }),
-            ]),
-            el('span', { className: g.count === 0 ? 'goal-count zero' : 'goal-count', text: g.count }),
-        ]);
-    }));
+/** @type {IntersectionObserver|null} */
+let pager = null;
+
+/**
+ * @param {{ progress: import('../../persistence/progress.js').Progress,
+ *           families: import('../../persistence/families.js').FamilyCollection,
+ *           colorOf: (key: string) => string }} deps
+ * @param {View} view
+ */
+export function renderCollection({ progress, families, colorOf }, view) {
+    const inPlay = families.colorIndexesInPlay();
+    const all = families.list(view.scope);
+    const score = new Map(all.map(f => [f.sig, completionScore(f.sig, f.b, inPlay)]));
+    const shown = all.filter(sizeFilter(view.size));
+    if (view.sort === 'count') shown.sort((a, b) => b.n - a.n || a.d - b.d);
+    else if (view.sort === 'newest') shown.sort((a, b) => b.d - a.d);
+    else shown.sort((a, b) => score.get(b.sig) - score.get(a.sig) || b.n - a.n || a.d - b.d);
+
+    // Summary of the scope (not the filter).
+    const done = all.map(f => completions(f.sig, f.b, inPlay));
+    const tally = (k) => done.filter(c => c[k]).length;
+    const fresh = view.scope === 'all' && families.newThisSession() ? ` (+${families.newThisSession()} this session)` : '';
+    document.getElementById('goals-summary').textContent =
+        `${all.length} ${all.length === 1 ? 'shape' : 'shapes'}${fresh} · 🌈 ${tally('rainbow')} · 🔄 ${tally('orientations')} · 🧱 ${tally('walls')}`;
+
+    // Cards, a page at a time.
+    const list = document.getElementById('goals-list');
+    pager?.disconnect();
+    pager = null;
+    list.scrollTop = 0;
+    if (!shown.length) {
+        const empty = !all.length
+            ? (view.scope === 'session' ? 'Nothing collected this session yet.' : 'No shapes yet. Make a match!')
+            : 'No shapes of this size yet.';
+        list.replaceChildren(el('div', { className: 'goals-empty', text: empty }));
+    } else {
+        const grid = el('div', { className: 'family-grid' });
+        list.replaceChildren(grid);
+        let next = 0;
+        const more = () => {
+            grid.append(...shown.slice(next, next + COLLECTION.pageSize).map(f => familyCard(f, { inPlay, colorOf })));
+            next += COLLECTION.pageSize;
+            if (next >= shown.length) { pager?.disconnect(); pager = null; sentinel.remove(); }
+        };
+        const sentinel = el('div', { className: 'family-more' });
+        list.append(sentinel);
+        more();
+        if (next < shown.length && typeof IntersectionObserver === 'function') {
+            pager = new IntersectionObserver((seen) => { if (seen.some(e => e.isIntersecting)) more(); }, { root: list, rootMargin: '200px' });
+            pager.observe(sentinel);
+        }
+    }
 
     const s = progress.data.stats;
+    const awards = progress.data.shapes;
     const stat = (label, value) => el('div', { className: 'stat-item' }, [`${label}: `, el('span', { text: value })]);
-    stats.replaceChildren(
+    document.getElementById('goals-stats').replaceChildren(
         stat('Lifetime Score', (s.lifetimeScore || 0).toLocaleString()),
         stat('Cubes Cleared', s.totalCubesCleared.toLocaleString()),
         stat('Total Matches', s.totalMatches.toLocaleString()),
@@ -41,32 +86,42 @@ export function renderCollection(progress, sortBy = 'count') {
         stat('Smart Moves', s.smartMoves || 0),
         stat('Line Clears', s.lineClears || 0),
         stat('Panel Clears', s.panelClears || 0),
+        stat('Bridges', awards.bridge?.count || 0),
+        stat('Trifectas', awards.trifecta?.count || 0),
     );
 }
 
 /**
  * @param {UiContext} ctx
- * @returns {{ render: () => void }} re-render in the current sort order
+ * @returns {{ render: () => void }} re-render the current view
  */
-export function setupCollectionPanel({ state, sound, progress }) {
-    let currentGoalSort = 'count';
-    const render = () => renderCollection(progress, currentGoalSort);
+export function setupCollectionPanel({ state, sound, progress, families, colors }) {
+    /** @type {View} */
+    const view = { scope: 'all', sort: 'count', size: 'all' };
+    const colorOf = (key) => colors.intToHex(colors.getColor(key));
+    const render = () => renderCollection({ progress, families, colorOf }, view);
+    const overlay = document.getElementById('goals-overlay');
 
-    setupButton('settings-goals-btn', () => { state.select(null); render(); document.getElementById('goals-overlay').classList.add('visible'); document.getElementById('goals-overlay').style.display='flex'; });
-    document.getElementById('goals-close').onclick = () => document.getElementById('goals-overlay').classList.remove('visible');
+    setupButton('settings-goals-btn', () => { state.select(null); render(); overlay.classList.add('visible'); overlay.style.display = 'flex'; });
+    document.getElementById('goals-close').onclick = () => overlay.classList.remove('visible');
 
-    // Goals sort buttons
-    document.querySelectorAll('#goals-sort .sort-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
+    /** Buttons that pick one value of the view (scope or sort). */
+    const choose = (selector, attr, key) => {
+        const buttons = document.querySelectorAll(selector);
+        buttons.forEach(btn => btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            const sortBy = btn.dataset.sort;
-            if (sortBy === currentGoalSort) return;
-            currentGoalSort = sortBy;
-            document.querySelectorAll('#goals-sort .sort-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            renderCollection(progress, sortBy);
+            const value = btn.dataset[attr];
+            if (value === view[key]) return;
+            view[key] = value;
+            buttons.forEach(b => b.classList.toggle('active', b === btn));
+            render();
             sound.click();
-        });
-    });
+        }));
+    };
+    choose('#goals-scope .sort-btn', 'scope', 'scope');
+    choose('#goals-sort .sort-btn', 'sort', 'sort');
+    const size = /** @type {HTMLSelectElement} */ (document.getElementById('goals-size'));
+    size.addEventListener('click', (e) => e.stopPropagation());
+    size.addEventListener('change', () => { view.size = size.value; render(); sound.click(); });
     return { render };
 }

@@ -1,5 +1,5 @@
 /**
- * Game constants. Values are the prototype's (build 0.9); Phase 1 changes none of them.
+ * Game constants. Values are the prototype's (build 0.9) unless a Phase 2 step added them.
  */
 
 /** Cells per side of each wall. */
@@ -50,3 +50,12 @@ export const SELECTED_SCALE = 1.15;
 /** Symbols drawn on cube faces (Settings > Symbols: letters or numbers), by color. */
 export const COLOR_LETTERS = { red: 'A', green: 'B', blue: 'C', yellow: 'D', magenta: 'E', orange: 'F', gray: 'G', cyan: 'H' };
 export const COLOR_NUMBERS = { red: '1', green: '2', blue: '3', yellow: '4', magenta: '5', orange: '6', gray: '7', cyan: '8' };
+
+/** The shape-family Collection (2.4). */
+export const COLLECTION = {
+    saveDelayMs: 1000,  // families save at most this long after a find (and at once on pagehide)
+    toastMaxCells: 5,   // a new family up to this size gets its own toast (as do named and corner ones);
+                        // bigger new families share one "+N new shapes" toast
+    toastMaxWaiting: 2, // ...and so does every new family while this many toasts already wait their turn
+    pageSize: 48,       // Collection cards rendered at a time; more render as the list scrolls
+};

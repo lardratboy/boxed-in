@@ -15,6 +15,7 @@
  *   settings: import('../../persistence/settings.js').SettingsManager,
  *   colors: import('../../persistence/colors.js').ColorManager,
  *   progress: import('../../persistence/progress.js').Progress,
+ *   families: import('../../persistence/families.js').FamilyCollection,
  *   effects: Effects,
  *   gameSettings: GameSettings,
  *   allColorKeys: string[],

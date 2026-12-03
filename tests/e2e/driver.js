@@ -11,6 +11,7 @@
  *   setGameSpeed(n: number): void
  *   setUserInteracted(v: boolean): void
  *   progress(): object                 goalsManager.data (shapes + stats)
+ *   families(): object                 the shape families, all time (game only, since 2.4; the original has none)
  *   cubeScreenPos(ref: CubeRef): {x, y} where the live cube at ref is on screen, in CSS px
  *   selected(): CubeRef|null           the selected cube
  *   cubes(): (CubeRef & {colorKey})[]  the cubes on the board (not matched or dying), in the game's own order
@@ -129,11 +130,14 @@ export async function readState(page) {
   return { board: encodeBoard(s.snapshot), score: s.score, rngState: s.rngState, comboLevel: s.comboLevel };
 }
 
-/** Shape counts and stats, without timestamps (those come from the real clock). */
+/**
+ * Shape (award) counts and stats, without timestamps (those come from the real clock), and
+ * the shape families where the page has them.
+ */
 export async function readProgress(page) {
-  const p = await page.evaluate(() => window.__boxedIn.progress());
+  const p = await page.evaluate(() => ({ ...window.__boxedIn.progress(), families: window.__boxedIn.families?.() }));
   const shapes = Object.fromEntries(Object.entries(p.shapes).map(([k, v]) => [k, v.count]));
-  return { shapes, stats: p.stats };
+  return p.families ? { shapes, stats: p.stats, families: p.families } : { shapes, stats: p.stats };
 }
 
 /** Make a move and wait for its whole chain (matches, gravity, refills) to resolve. */

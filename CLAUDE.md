@@ -10,7 +10,7 @@ edge, and chain reactions build combos.
 - `original/boxed-in.html`: the prototype (build 0.9). It is one 4,000-line file that loads three.js r128 from a CDN.
   **It is frozen.** Never edit it. Since step 2.1 the tests check the game against recordings of the game itself
   (`tests/fixtures/golden/`); the original stays available as a reference (`REFERENCE=original`, `--target original`).
-- `original/shapecollector.html`: a second prototype by the user, a flat 8×8 shape collector. It is the reference for
+- `original/shapecollector.html`: a second prototype by the user, a flat 8×8 shape collector. It was the reference for
   step 2.4's open-ended Collection: shape families, color and orientation bits. It is frozen too, and no build or test uses it.
 - `index.html` + `src/`: the game, split into modules in Phase 1 (tag `v0.9.0-modular`). `src/main.js` is the entry point and
   wires everything together; `src/styles/index.css` imports the CSS in cascade order.
@@ -57,7 +57,7 @@ decisions (endless play, personal records, levels, a how-to-play screen, desktop
   how many calls are made bumps the replay format version, and replays from earlier versions must still import.
   Cosmetic randomness (particles, bonus text tilt, starfield) uses `Math.random` and must never draw from the game RNG.
 - **Players' saved data keeps loading.** Keep the localStorage keys (`boxedIn_settings`, `boxedIn_colors`, `boxedIn_goals`,
-  `boxedin-replay`). New fields get defaults when they are missing. Never rename or drop a field without a migration and a test
+  `boxedin-replay`, and `boxedIn_families` since 2.4). New fields get defaults when they are missing. Never rename or drop a field without a migration and a test
   that loads data saved by 0.9 (`tests/e2e/saved-data.spec.js` is the model).
 - **Keep the replay JSON fields** (`seed, settings, moves, snapshots, scores, rngStates, maxWindow`). New fields, such as a
   format version, are added beside them, so replays exported by 0.9 still import.
@@ -76,7 +76,10 @@ src/
     adjacency.js           von Neumann/Moore swap rules, cross-face adjacency
     board.js               board state, create, gravity/refill, settle, snapshot/restore
     matching.js            findMatches, detectLineClears, wouldCreateMatch, pickSmartColor
-    shapes.js              shape catalog + classifyShape
+    polyomino.js           free polyominoes: canonical signature, orientation bits
+    families.js            a matched group's family across the three walls (unfold, corner families),
+                           bit fields, completions, names, the 0.9 named shapes' families
+    awards.js              Bridge, Trifecta, Panel Clear
     scoring.js             bonus rules (boxed in, triple threat, smart move, line, panel)
   game/
     events.js              event names and payload docs; a tiny emitter
@@ -84,13 +87,15 @@ src/
     turn.js                swap → match → clear → gravity → repeat (owns the timers)
     replay.js              move log, replay mode, animated replay, loading an imported replay
     new-game.js            seed from the clock, deal the board, start the replay log
-  persistence/             storage.js, settings.js, colors.js, progress.js (stats and discovered shapes),
+  persistence/             storage.js, settings.js, colors.js, progress.js (stats and awards),
+                           families.js (the shape-family Collection, boxedIn_families),
                            track-progress.js (records live play from turn events), replay-log.js (saves the move log)
   audio/                   sound-manager.js (synth), sound-defs.js (each sound's recipe + toggle),
                            game-sounds.js (turn events -> sounds)
   render/                  scene.js (renderer, lights, camera fit), cube-renderer.js,
                            particles.js, starfield.js, cube-animation.js (per-frame lerp/scale), loop.js (frame loop)
   ui/                      hud.js, bonus.js, toast.js, input.js, keyboard.js, debug.js, dom.js,
+                           shape-drawing.js and collection-cards.js (the Collection's family cards),
                            replay-bar.js (also the export download and import file picker),
                            panels/{settings,effects,sounds,colors,collection,reset}.js
                            (panels/context.js types the context every panel setup takes)
@@ -130,6 +135,10 @@ World position = `grid * 1.1 + 0.5`. Each wall sits at `-0.6` on its fixed axis.
 - `hasUserInteracted` stays false until the first click, so the auto-resolve at load (800 ms) neither scores nor
   plays sounds. Replay playback (`replayAnimating`) records no stats.
 - The score on screen is the **lifetime** score, saved in the goals stats. It is not a per-game score.
+- The Collection collects every live match by its **shape family** (`core/families.js`): the free polyomino it makes,
+  unfolded flat across the edges it crosses, or a corner family if it crosses all three. Orientations are read with up
+  as up on the two walls and the floor as if folded down below the right wall, so the left/floor edge meets at a quarter
+  turn. Collecting never touches the score or the RNG.
 
 ## Stack and commands
 
@@ -146,13 +155,15 @@ Commands (run `npx playwright install chromium` once per machine):
   `PARITY_TARGET=/original/boxed-in.html` checks whether the original still plays the fixtures. `smoke-game.spec.js` runs
   a boot test and a UI tour (every panel, toggle and replay control) on both pages, and fails on any page error.
   `render-parity.spec.js` requires the game to draw the same pixels as the original (deterministic frames, seeded `Math.random`).
-  `saved-data.spec.js` requires the game to load data saved by the original the way the original does.
+  `saved-data.spec.js` requires the game to load data saved by the original the way the original does, apart from
+  the Collection, which since 2.4 it compares with a recording of the game (`saved-data.json`).
   `ui-parity.spec.js` (about 1 min) plays a tour with real mouse, touch and keyboard input (cube clicks, every panel and toggle,
   the debug bar, replay keys) and requires the DOM, localStorage, game state, popups, toasts and sound notes of the recording.
   `replay-parity.spec.js` (about 40 s) exports a replay, imports `replay-0.9.json` with a real file chooser, and drives the whole
   replay bar over it, comparing every step and export with the recording.
-  `backlog-fixes.spec.js` (game only) checks the 2.3 fixes that only show in the page.
-  The two tours compare with `tests/fixtures/golden/<name>.json` (`tests/e2e/golden.js`). `REFERENCE=original` plays the
+  `backlog-fixes.spec.js` (game only) checks the 2.3 fixes that only show in the page, and `collection.spec.js` (game
+  only) the 2.4 Collection: lazy cards, its controls, a 0.9 save's families, saving on pagehide, reset.
+  The two tours and saved-data's Collection compare with `tests/fixtures/golden/<name>.json` (`tests/e2e/golden.js`). `REFERENCE=original` plays the
   same tour on the original instead, and `UPDATE_GOLDEN=1` re-records from the game.
 - `npm run fixtures:capture`: re-capture `tests/fixtures/golden/seed-*.json` from the game (about 3 min), only for a deliberate
   gameplay change. `-- --check` re-captures and compares instead of writing; `-- --target original` captures from the original.

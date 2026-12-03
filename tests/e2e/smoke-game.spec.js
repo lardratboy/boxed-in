@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { loadFixtures } from '../fixtures/fixtures.js';
 import { loadGame, playMove, prepareGame, useOfflineAssets } from './driver.js';
 
 /**
@@ -13,6 +14,8 @@ import { loadGame, playMove, prepareGame, useOfflineAssets } from './driver.js';
  */
 const PAGES = { game: '/index.html', original: '/original/boxed-in.html' };
 const SETUP = { seed: 1000, settings: { colorCount: 6, minMatchSize: 4, swapMode: 'moore' } };
+// The fixture case with the same seed and settings: its moves make matches on this board.
+const MOVES = loadFixtures().find((f) => f.seed === 1000).cases.find((c) => c.id === 's1000-c6-m4-moore').steps.map((s) => s.move);
 
 // Two left-wall cubes in the corner row: neighbors in every swap mode.
 const CORNER_SWAP = {
@@ -45,6 +48,8 @@ for (const [name, url] of Object.entries(PAGES)) {
       page.on('pageerror', (e) => errors.push(e.message));
       await loadGame(page, url);
       const click = (sel) => page.locator(sel).dispatchEvent('click');
+      // Matches for the game's Collection (below), on the board the fixture moves were made for.
+      if (name === 'game') for (const move of MOVES.slice(0, 8)) await playMove(page, move);
 
       // Settings: every toggle, cycled through all values.
       await click('#menu-button');
@@ -80,14 +85,29 @@ for (const [name, url] of Object.entries(PAGES)) {
       await click('#sounds-all-on');
       await click('#sounds-close');
 
-      // Collection panel, sorts, reset dialog.
-      await click('#settings-goals-btn');
-      await expect(page.locator('#goals-list .goal-item')).toHaveCount(17);
-      for (const sort of ['date', 'name', 'count']) await click(`#goals-sort [data-sort="${sort}"]`);
+      // Collection panel, sorts, reset dialog. The original lists its 17 named shapes; the game's
+      // Collection (2.4) has a card per family found, so it plays a few matches first.
+      if (name === 'original') {
+        await click('#settings-goals-btn');
+        await expect(page.locator('#goals-list .goal-item')).toHaveCount(17);
+        for (const sort of ['date', 'name', 'count']) await click(`#goals-sort [data-sort="${sort}"]`);
+      } else {
+        await click('#settings-goals-btn');
+        const found = Object.keys(await page.evaluate(() => window.__boxedIn.families())).length;
+        expect(found).toBeGreaterThan(2);
+        await expect(page.locator('#goals-list .family-card')).toHaveCount(found);
+        for (const sort of ['newest', 'completion', 'count']) await click(`#goals-sort [data-sort="${sort}"]`);
+        await click('#goals-scope [data-scope="session"]');
+        await expect(page.locator('#goals-list .family-card')).toHaveCount(found);
+        await click('#goals-scope [data-scope="all"]');
+        for (const size of ['3', '4', '5', '6', '7+', 'corner', 'all']) await page.locator('#goals-size').selectOption(size);
+        await expect(page.locator('#goals-list .family-card')).toHaveCount(found);
+      }
       await click('#reset-btn');
       await click('#reset-cancel');
       await click('#reset-btn');
       await click('#reset-confirm-btn');
+      if (name === 'game') await expect(page.locator('#goals-list .goals-empty')).toHaveCount(1);
       await click('#goals-close');
       await click('#menu-button');
 
