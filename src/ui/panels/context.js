@@ -6,7 +6,7 @@
  *   The Settings panel's choices, read live by the board, the turn and the renderer.
  *
  * @typedef {{ spinningCubes: boolean, particleDensity: string, gameSpeed: string,
- *             textPopups: boolean, starfield: boolean, matchFlash: boolean, enabled: boolean }} Effects
+ *             textPopups: boolean, starfield: boolean, matchFlash: boolean }} Effects
  *   The Effects panel's choices (the original flairSettings), read live by render and UI.
  *
  * applyLook redraws the cubes and stars with the rewards in use (after a choice, or a progress

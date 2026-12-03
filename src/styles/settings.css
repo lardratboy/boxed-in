@@ -109,8 +109,7 @@
 .settings-button[data-setting="match"].match-4 { border-color: #ffaa00; color: #ffaa00; }
 .settings-button[data-setting="match"].match-5 { border-color: #ff4444; color: #ff4444; }
 .settings-button[data-setting="colors"] { border-color: #00ddff; color: #00ddff; }
-.settings-button[data-setting="flair"] { border-color: #ff66ff; color: #ff66ff; }
-.settings-button[data-setting="flair"].disabled { border-color: #555; color: #555; }
+.settings-button[data-setting="effects"] { border-color: #ff66ff; color: #ff66ff; }
 
 #settings-goals-btn {
     margin-top: 10px;

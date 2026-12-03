@@ -1,8 +1,9 @@
 /**
- * The Settings panel (menu button): symbols, swap mode, match size, color count, spinning
- * cubes and sound, plus the buttons that open the other panels and replay, and (since 2.3)
- * export and import a replay. The original handlers and initializeUIFromSettings, moved
- * (button rendering shared).
+ * The Settings panel (menu button): symbols, swap mode, match size, color count and sound,
+ * plus the buttons that open the other panels and replay. The original handlers and
+ * initializeUIFromSettings, moved (button rendering shared). Since 2.9 the Effects row only
+ * opens the Effects panel (ui/panels/effects.js): 0.9's toggle there switched spinning cubes
+ * alone, under a label that read as every effect.
  *
  * @typedef {import('./context.js').UiContext} UiContext
  */
@@ -32,13 +33,6 @@ function renderColorCount(colorCount) {
     document.getElementById('toggle-colors').textContent = `${colorCount} Colors`;
 }
 
-// Flair button (controls spinning cubes from main settings)
-function renderFlair(spinningCubes) {
-    const btn = document.getElementById('toggle-flair');
-    btn.textContent = spinningCubes ? '✨ On' : 'Off';
-    btn.classList.toggle('disabled', !spinningCubes);
-}
-
 function renderSound(enabled) {
     const btn = document.getElementById('toggle-sound');
     btn.textContent = enabled ? '🔊 On' : '🔇 Off';
@@ -50,7 +44,7 @@ function renderSound(enabled) {
  * @returns {{ toggleSettings: () => void }}
  */
 export function setupSettingsPanel(ctx) {
-    const { state, sound, settings, effects, gameSettings, cubeRenderer } = ctx;
+    const { state, sound, settings, gameSettings, cubeRenderer } = ctx;
 
     const toggleSettings = () => {
         const el = document.getElementById('settings-overlay');
@@ -92,14 +86,8 @@ export function setupSettingsPanel(ctx) {
         gameSettings.activeColorKeys = ctx.allColorKeys.slice(0, gameSettings.colorCount);
         renderColorCount(gameSettings.colorCount);
         cubeRenderer.updateTextures(gameSettings.usingNumbers);
-        ctx.resetBoard(); // Reset board on color change
-        sound.click();
-    });
-
-    setupButton('toggle-flair', () => {
-        effects.spinningCubes = !effects.spinningCubes;
-        settings.set('flairSpinningCubes', effects.spinningCubes);
-        renderFlair(effects.spinningCubes);
+        // A new board for the new colors. The lifetime score (and so the level and records) is kept by design (2.9).
+        ctx.resetBoard();
         sound.click();
     });
 
@@ -118,7 +106,6 @@ export function setupSettingsPanel(ctx) {
     renderSwapMode(gameSettings.swapMode);
     renderMatchMode(gameSettings.minMatchSize);
     renderColorCount(gameSettings.colorCount);
-    renderFlair(effects.spinningCubes);
     renderSound(sound.isEnabled());
 
     return { toggleSettings };

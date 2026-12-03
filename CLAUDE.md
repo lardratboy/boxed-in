@@ -177,6 +177,8 @@ Commands (run `npx playwright install chromium` once per machine):
   `boxedIn_settings` sets it (`HELP_SEEN` in `tests/e2e/driver.js`; `prepareGame` does it).
   `levels.spec.js` (game only) checks the 2.8 levels: a 0.9 save's level, a level-up on the HUD and its toast, the
   Level & Rewards panel (locked and unlocked rewards, choices kept over a reload), and Reset Progress locking them again.
+  `settings.spec.js` (game only) checks the 2.9 Settings cleanup: the Effects row only opens the Effects panel, a 0.9
+  save's unused `flairEnabled` is dropped, and a color count change keeps the lifetime score, level and records.
   `records.spec.js` (game only) checks the 2.7 personal records: the celebration card and fanfare, Text Popups off,
   the records in the Collection's stats, and a 0.9 save's records.
   The two tours and saved-data's Collection compare with `tests/fixtures/golden/<name>.json` (`tests/e2e/golden.js`). `REFERENCE=original` plays the
