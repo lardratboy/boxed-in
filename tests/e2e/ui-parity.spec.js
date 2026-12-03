@@ -31,7 +31,7 @@ function collect() {
   const ids = ['score', 'blocks-counter', 'combo-display', 'combo-teaser', 'menu-button', 'settings-overlay',
     'goals-overlay', 'colors-overlay', 'effects-overlay', 'sounds-overlay', 'reset-confirm', 'debug-bar',
     'replay-bar', 'replay-label', 'toggle-symbols', 'toggle-swap-mode', 'toggle-match-mode', 'toggle-colors',
-    'toggle-flair', 'toggle-sound', 'toggle-game-speed', 'toggle-spinning', 'toggle-particles', 'toggle-popups',
+    'toggle-sound', 'toggle-game-speed', 'toggle-spinning', 'toggle-particles', 'toggle-popups',
     'toggle-starfield', 'toggle-match-flash'];
   const storage = {};
   for (let i = 0; i < localStorage.length; i++) {
@@ -153,7 +153,7 @@ async function tour(page, url) {
 
   // Settings panel: every toggle through all its values.
   await click('#menu-button'); await snap('menu open');
-  for (const [id, n] of [['toggle-symbols', 2], ['toggle-swap-mode', 3], ['toggle-match-mode', 3], ['toggle-colors', 4], ['toggle-flair', 2], ['toggle-sound', 2]]) {
+  for (const [id, n] of [['toggle-symbols', 2], ['toggle-swap-mode', 3], ['toggle-match-mode', 3], ['toggle-colors', 4], ['toggle-sound', 2]]) {
     for (let i = 0; i < n; i++) { await click(`#${id}`); await snap(`${id} #${i + 1}`); }
   }
 

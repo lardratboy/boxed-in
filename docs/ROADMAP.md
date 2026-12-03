@@ -142,7 +142,7 @@ Decisions (planned with the user on 2026-12-02):
       - Levels unlock cosmetic rewards, such as color themes, cube styles and starfields. Define the list in this step.
       - Players with progress from 0.9 start at the level their lifetime score has already earned.
       - Rewards are cosmetic only and never change the rules.
-- [ ] **2.9 Clean up Settings.** Fix the "Effects" row that only toggles spinning cubes, and remove the `flairEnabled` setting that
+- [x] **2.9 Clean up Settings.** Fix the "Effects" row that only toggles spinning cubes, and remove the `flairEnabled` setting that
       is saved but never used. Changing the color count keeps the lifetime score by design, now that the score drives levels.
 - [ ] **2.10 Upgrade three.js** from r128 to the current release. Re-capture the render test frames, and check visually that the
       game still looks the same.
@@ -159,11 +159,8 @@ Ideas for after 1.0:
   boards and replay files make it cheap. It would be a second mode beside endless play, not a replacement.
 - A TypeScript migration, reconsidered when Phase 2 is done.
 
-## Backlog (problems found along the way; step 2.9 fixes the Settings ones)
+## Backlog (problems found along the way)
 
-- In Settings, the "Effects" row toggles only spinning cubes, but its label suggests all effects. The "…" button
-  next to it opens the full Effects panel. This is confusing.
-- The `flairEnabled` / `flairSettings.enabled` setting is loaded but never used.
 - Replays keep only the last 25 moves (`maxWindow`).
 - The move log saved under `boxedin-replay` is never read back. It is write-only.
 - An import that fails (not a replay, or another format version, such as a file from 0.9) only warns in the console: the
@@ -175,6 +172,9 @@ Ideas for after 1.0:
   (102 of 103 passed) and passed alone. Drive the toast queue from the test's clock, or compare toasts as a set of finds.
 - The Collection panel's stats (13 items in 2 columns since 2.7) take about half the panel on a short window (1280×800 shows
   two rows of cards). Consider folding them away or moving them to their own tab (found in 2.4; for 2.12 tablet polish).
+- `collection.spec`'s big-collection test ("renders a page of cards at a time") can fail under load: it found 96 of 531
+  cards. In 2.9's full e2e run it and the pagehide test failed and passed alone; run 6 times at 6 workers, the big-collection
+  test failed 2 of 6 on `main` too. Wait for the lazy render rather than counting at once (found in 2.9).
 - On a short desktop window (1280×800) the NEW RECORD card covers the top cubes of the walls for its 3 s. It lets clicks
   through, but on a short screen it could sit beside the board instead (found in 2.7; for 2.12).
 
@@ -697,3 +697,33 @@ Ideas for after 1.0:
   - Mutation check, each caught: a 0.9 save kept at level 1 (3 unit tests fail), the level going back down (2), a locked
     reward used anyway (1), the starfield recolored without each star's shade (1), and the level-up toast queued behind the
     others (`levels.spec`).
+- 2026-12-03 (2.9): **Settings cleaned up.**
+  - **The Effects row only opens the Effects panel.** Its toggle switched spinning cubes alone (shown "Off" by default, so
+    it read as every effect being off), and its "…" opened the panel. The row now holds one button, "✨ Customize…", that
+    opens the panel, where Spinning Cubes already has its own toggle. Chosen over making the row a master switch for every
+    effect, like the Sound row: that would be a new setting whose meaning overlaps the panel's toggles, and 2.11's
+    `prefers-reduced-motion` is the place to turn motion off at once. The opening button plays no click, as 0.9's "…" did not.
+  - **`flairEnabled` is removed.** 0.9 saved it and loaded it into the Effects object (`enabled`), and nothing read it. It is
+    no longer a default, and loading a save drops it (`REMOVED_SETTINGS` in `persistence/settings.js`), so the next save
+    leaves it out; loading alone writes nothing. Every other setting loads as before.
+  - **Changing the color count keeps the lifetime score**, and with it the level and the records, by design (2.0): it deals a
+    new board and starts a new replay log, as before. Now tested in the page.
+- 2026-12-03 (2.9): Tests.
+  - The settings differential test against 0.9 drops the removed settings from what the original loads (`SETTINGS_REMOVED`),
+    and a 0.9 full save now includes `flairEnabled: true`. New unit test: a 0.9 save loses `flairEnabled` at its next save and
+    keeps everything else, and the Effects object has no `enabled`.
+  - New `tests/e2e/settings.spec.js` (game only): the Effects row has one button, which opens the panel and changes no
+    setting; a 0.9 save with `flairEnabled` loses it at its next save; a color count change deals a new board and keeps the
+    score, level and records on the HUD, in progress and in saved progress.
+  - `ui-tour.json` re-recorded: the tour no longer clicks `toggle-flair` (2 of 89 steps gone), the Settings panel's text shows
+    the new row, saved settings lose `flairEnabled`, and the notes lose those two clicks (150 and 300 Hz each). A script
+    compared the old and new recordings with these normalized away: identical in all 87 remaining steps, toasts included.
+    `smoke-game` toggles `toggle-flair` on the original only. `saved-data` no longer reads the Settings row's text (0.9's
+    showed the spinning choice, which it still compares in the Effects panel). `replay-tour.json` and `saved-data.json` are
+    unchanged.
+  - Full e2e run: 110 of 112 passed. The two failures were `collection.spec` tests, which passed alone and 18 of 18 times at
+    6 workers on this branch; on `main` the big-collection test fails under the same load (Backlog).
+  - Mutation check, each caught: loading keeps `flairEnabled` (3 unit tests and `settings.spec` fail), the Effects object
+    keeps `enabled` (1), the Effects button also switching spinning cubes (2 in `settings.spec`), and a color count change
+    zeroing the game's score (`settings.spec`, once the test also read the game's score and not only the HUD and saved
+    progress, which change only at the next move). Checked by eye at 1280×800 and on an iPad viewport (834×1194).

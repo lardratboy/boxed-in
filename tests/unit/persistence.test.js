@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ColorManager, DEFAULT_COLOR_MAP } from '../../src/persistence/colors.js';
 import { Progress } from '../../src/persistence/progress.js';
-import { SettingsManager } from '../../src/persistence/settings.js';
+import { SettingsManager, loadEffects } from '../../src/persistence/settings.js';
 import { STORAGE_KEYS } from '../../src/persistence/storage.js';
 import { mulberry32 } from '../../src/core/rng.js';
 import { levelFor } from '../../src/core/levels.js';
@@ -52,34 +52,59 @@ describe('storage keys', () => {
 
 /** Settings added since 0.9, with their defaults. The original knows nothing of them. */
 const SETTINGS_ADDED = { howToPlaySeen: false, sndRecord: true, cubeStyle: 'classic', starfieldStyle: 'classic' };
-const without09 = (data) => Object.fromEntries(Object.entries(data).filter(([k]) => !(k in SETTINGS_ADDED)));
+/** Settings 0.9 saved that the game has dropped (2.9: flairEnabled, never used). */
+const SETTINGS_REMOVED = ['flairEnabled'];
+const without = (data, keys) => Object.fromEntries(Object.entries(data).filter(([k]) => !keys.includes(k)));
+const without09 = (data) => without(data, Object.keys(SETTINGS_ADDED));
+/** What the game loads from what the original loads: the removed settings dropped. */
+const asLoadedByUs = (data) => without(data, SETTINGS_REMOVED);
 
 describe('SettingsManager loads what the original loads', () => {
   const cases = {
     'nothing saved': undefined,
-    'a full save': JSON.stringify({ ...without09(Ours.Settings(memoryStorage()).data), swapMode: 'free', minMatchSize: 3, sndSwap: false }),
+    // Every key 0.9 saved, flairEnabled included.
+    'a full save': JSON.stringify({ ...Original.Settings(memoryStorage()).data, swapMode: 'free', minMatchSize: 3, sndSwap: false, flairEnabled: true }),
     'an older save missing newer keys': JSON.stringify({ soundEnabled: false, usingNumbers: true, swapMode: 'neumann', minMatchSize: 5, colorCount: 8 }),
     'unknown extra keys': JSON.stringify({ futureThing: 1, colorCount: 7 }),
     'corrupt JSON': '{"soundEnabled": tru',
     'JSON null': 'null',
   };
-  it.each(Object.entries(cases))('%s (and settings added since 0.9 load their defaults)', (_, saved) => {
+  it.each(Object.entries(cases))('%s (settings added since 0.9 load their defaults, and removed ones are dropped)', (_, saved) => {
     const k = STORAGE_KEYS.settings;
     const ours = Ours.Settings(store(k, saved)).data;
-    expect(without09(ours)).toEqual(Original.Settings(store(k, saved)).data);
+    expect(without09(ours)).toEqual(asLoadedByUs(Original.Settings(store(k, saved)).data));
     expect(ours).toMatchObject(SETTINGS_ADDED);
+    for (const key of SETTINGS_REMOVED) expect(ours).not.toHaveProperty(key);
   });
 
   it('writes what the original reads, and the other way round', () => {
     const a = memoryStorage();
     const ours = Ours.Settings(a);
     ours.set('colorCount', 8); ours.set('flairStarfield', false);
-    expect(Original.Settings(a).data).toEqual(ours.data); // the original keeps keys it does not know
+    // The original keeps keys it does not know, and gives flairEnabled its default.
+    expect(Original.Settings(a).data).toEqual({ ...ours.data, flairEnabled: false });
     const b = memoryStorage();
     const theirs = Original.Settings(b);
     theirs.set('swapMode', 'free'); theirs.set('sndCombo', false);
-    expect(Ours.Settings(b).data).toEqual({ ...theirs.data, ...SETTINGS_ADDED });
+    expect(Ours.Settings(b).data).toEqual({ ...asLoadedByUs(theirs.data), ...SETTINGS_ADDED });
     expect(b.getItem(STORAGE_KEYS.settings)).toBe(JSON.stringify(theirs.data));
+  });
+
+  it('drops flairEnabled from a 0.9 save: the next save leaves it out and keeps everything else (2.9)', () => {
+    const k = STORAGE_KEYS.settings;
+    const saved09 = { ...Original.Settings(memoryStorage()).data, flairEnabled: true, flairSpinningCubes: true, colorCount: 8 };
+    const a = store(k, JSON.stringify(saved09));
+    const ours = Ours.Settings(a);
+    expect(ours.get('flairEnabled')).toBeUndefined();
+    expect(a.getItem(k)).toBe(JSON.stringify(saved09)); // loading alone writes nothing
+    ours.set('sndSwap', false);
+    const written = JSON.parse(a.getItem(k));
+    expect(written).not.toHaveProperty('flairEnabled');
+    expect(written).toEqual({ ...without(saved09, ['flairEnabled']), sndSwap: false, ...SETTINGS_ADDED });
+    // The Effects object has no `enabled` any more; the spinning cubes choice is still loaded.
+    const effects = loadEffects(ours);
+    expect(effects).not.toHaveProperty('enabled');
+    expect(effects.spinningCubes).toBe(true);
   });
 
   it('keeps howToPlaySeen once it is set (2.6)', () => {

@@ -53,7 +53,8 @@ for (const [name, url] of Object.entries(PAGES)) {
 
       // Settings: every toggle, cycled through all values.
       await click('#menu-button');
-      for (const id of ['toggle-symbols', 'toggle-sound', 'toggle-flair']) {
+      // 0.9's Effects row toggled spinning cubes; since 2.9 the game's only opens the Effects panel (below).
+      for (const id of ['toggle-symbols', 'toggle-sound', ...(name === 'original' ? ['toggle-flair'] : [])]) {
         await click(`#${id}`); await click(`#${id}`);
       }
       for (let i = 0; i < 3; i++) { await click('#toggle-swap-mode'); await click('#toggle-match-mode'); }

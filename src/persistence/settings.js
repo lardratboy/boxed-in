@@ -4,8 +4,16 @@
  * is injectable. Keys are part of players' saved data: never rename them.
  * Added since 0.9 (a save without them loads their default): howToPlaySeen (2.6), sndRecord (2.7),
  * cubeStyle and starfieldStyle (2.8: the chosen rewards, core/rewards.js ids).
+ * Removed since 0.9 (dropped when a save is loaded, so the next save leaves them out): see
+ * REMOVED_SETTINGS.
  */
 import { STORAGE_KEYS } from './storage.js';
+
+/**
+ * Settings that 0.9 saved and the game no longer has. flairEnabled (removed in 2.9) was loaded
+ * into the Effects object but never read by anything.
+ */
+export const REMOVED_SETTINGS = ['flairEnabled'];
 
 export class SettingsManager {
     /** @param {Storage} [storage] */
@@ -22,7 +30,6 @@ export class SettingsManager {
             swapMode: 'moore',
             minMatchSize: 4,
             colorCount: 6,
-            flairEnabled: false,
             flairSpinningCubes: false,
             flairParticleDensity: 'normal',
             flairGameSpeed: 'normal',
@@ -52,7 +59,9 @@ export class SettingsManager {
             if (saved) {
                 const parsed = JSON.parse(saved);
                 // Merge with defaults to handle any new settings
-                return { ...this.getDefaultData(), ...parsed };
+                const data = { ...this.getDefaultData(), ...parsed };
+                for (const key of REMOVED_SETTINGS) delete data[key];
+                return data;
             }
         } catch (e) { console.warn('Failed to load settings:', e); }
         return this.getDefaultData();
@@ -80,7 +89,6 @@ export class SettingsManager {
  */
 export function loadEffects(settings) {
     return {
-        enabled: settings.get('flairEnabled'),
         spinningCubes: settings.get('flairSpinningCubes'),
         particleDensity: settings.get('flairParticleDensity'),
         gameSpeed: settings.get('flairGameSpeed'),

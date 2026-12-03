@@ -81,7 +81,9 @@ async function viewWithSavedData(browser, url, saved) {
 
   const text = (sel) => page.locator(sel).innerText();
   const view = { score: await text('#score') };
-  for (const id of ['toggle-symbols', 'toggle-swap-mode', 'toggle-match-mode', 'toggle-colors', 'toggle-sound', 'toggle-flair']) {
+  // 0.9's Effects row (toggle-flair) showed the spinning cubes choice, which the Effects panel shows
+  // too (view.effects); since 2.9 the game's row only opens that panel.
+  for (const id of ['toggle-symbols', 'toggle-swap-mode', 'toggle-match-mode', 'toggle-colors', 'toggle-sound']) {
     view[id] = await text(`#${id}`);
   }
   view.board = await page.evaluate(() => window.__boxedIn.snapshotBoard());
