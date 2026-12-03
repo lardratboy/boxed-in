@@ -129,6 +129,9 @@ export class Board {
     /**
      * Original. Compact each row toward index 0 (left wall and floor along z, right wall
      * along x), then refill the far end with new cubes that slide in from SPAWN_INDEX.
+     * Each refill's smart color is picked for its final cell, given with the wall's real
+     * fixed coordinate (-1). The original passed 0 there, so its smart refill never saw
+     * neighbors on the same wall, only those across an edge (fixed in 2.5).
      */
     applyGravity() {
         // Left Wall
@@ -142,7 +145,7 @@ export class Board {
             while (sorted.length < GRID_SIZE) {
                 const newZ = sorted.length;
                 // Pass null for indexKey to avoid double-push (sorted === this.leftWallRows[y])
-                const c = this.createCube(WALL_POS, y * SPACING + OFFSET, SPAWN_INDEX * SPACING + OFFSET, 'left', null, { gridX: 0, gridY: y, gridZ: newZ });
+                const c = this.createCube(WALL_POS, y * SPACING + OFFSET, SPAWN_INDEX * SPACING + OFFSET, 'left', null, { gridX: -1, gridY: y, gridZ: newZ });
                 c.gridZ = newZ; c.targetPos.z = newZ * SPACING + OFFSET;
                 sorted.push(c);
             }
@@ -158,7 +161,7 @@ export class Board {
             while (sorted.length < GRID_SIZE) {
                 const newX = sorted.length;
                 // Pass null for indexKey to avoid double-push (sorted === this.rightWallRows[y])
-                const c = this.createCube(SPAWN_INDEX * SPACING + OFFSET, y * SPACING + OFFSET, WALL_POS, 'right', null, { gridX: newX, gridY: y, gridZ: 0 });
+                const c = this.createCube(SPAWN_INDEX * SPACING + OFFSET, y * SPACING + OFFSET, WALL_POS, 'right', null, { gridX: newX, gridY: y, gridZ: -1 });
                 c.gridX = newX; c.targetPos.x = newX * SPACING + OFFSET;
                 sorted.push(c);
             }
@@ -174,7 +177,7 @@ export class Board {
             while (sorted.length < GRID_SIZE) {
                 const newZ = sorted.length;
                 // Pass null for indexKey to avoid double-push (sorted === this.floorStrips[x])
-                const c = this.createCube(x * SPACING + OFFSET, WALL_POS, SPAWN_INDEX * SPACING + OFFSET, 'floor', null, { gridX: x, gridY: 0, gridZ: newZ });
+                const c = this.createCube(x * SPACING + OFFSET, WALL_POS, SPAWN_INDEX * SPACING + OFFSET, 'floor', null, { gridX: x, gridY: -1, gridZ: newZ });
                 c.gridZ = newZ; c.targetPos.z = newZ * SPACING + OFFSET;
                 sorted.push(c);
             }

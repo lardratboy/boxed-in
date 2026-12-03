@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { COLOR_KEYS, GRID_SIZE, SELECTED_SCALE, TIMING } from '../../src/config.js';
+import { COLOR_KEYS, GRID_SIZE, SCORE, SELECTED_SCALE, TIMING } from '../../src/config.js';
 import { canSwapMoore, canSwapVonNeumann } from '../../src/core/adjacency.js';
 import { connectSounds } from '../../src/audio/game-sounds.js';
 import { Board } from '../../src/core/board.js';
@@ -14,7 +14,7 @@ import { Progress } from '../../src/persistence/progress.js';
 import { trackProgress } from '../../src/persistence/track-progress.js';
 import { manualClock } from './manual-clock.js';
 import { loadOriginalFunctions, memoryStorage } from './original-source.js';
-import { TURN_FUNCTIONS, originalTurnScope } from './original-game.js';
+import { TURN_FUNCTIONS, TURN_PATCHES, originalTurnScope } from './original-game.js';
 
 const ref = (c) => `${c.plane}:${c.gridX},${c.gridY},${c.gridZ}:${c.colorKey}`;
 const refOrNull = (c) => (c ? ref(c) : null);
@@ -43,7 +43,7 @@ function originalGame({ board, swapMode, clock, log, progress }) {
     saveMoveLog: () => log('replay', 'saveMoveLog'),
     onReplayChainComplete: () => log('replay', 'chainComplete'),
   });
-  const fns = loadOriginalFunctions(TURN_FUNCTIONS, scope);
+  const fns = loadOriginalFunctions(TURN_FUNCTIONS, scope, '', TURN_PATCHES);
   return {
     vars: scope,
     select: (c) => fns.selectCubeLogic(c),
@@ -208,7 +208,7 @@ describe('turn flow matches the original (differential)', () => {
     const snap = noMatchBoard();
     for (const i of [0, 25, 50]) snap[i] = 'cyan'; // left (0,0), right (0,0), floor (0,0)
     expect(resolveCrafted(snap, true)).toContain('boxed-in');
-    expect(resolveCrafted(snap, false)).toContain('boxed-in'); // scores even before the first click
+    expect(resolveCrafted(snap, false)).not.toContain('boxed-in'); // nothing scores before the first click (2.5)
   });
 
   it('Panel Clear: a whole face cleared in one round', () => {
@@ -317,6 +317,34 @@ describe('Turn', () => {
       expect(payloads[0]).toMatchObject({ comboLevel, score, interacted: false, replaying: false });
       expect(cubesView(board)).toEqual(cubes);
       expect([state.isProcessing, state.comboLevel, state.comboCubesTotal, state.score]).toEqual([false, 0, 0, score]);
+    }
+  });
+
+  it('scores nothing before the first click: no bonus, no chain score (2.5)', () => {
+    for (const interacted of [false, true]) {
+      const { board, state, events, turn, clock } = game();
+      // A board with no matches but the three corner cubes, which match each other (Boxed In).
+      const snap = ['left', 'right', 'floor'].flatMap((_, f) =>
+        Array.from({ length: GRID_SIZE * GRID_SIZE }, (_, i) => COLOR_KEYS[(Math.floor(i / GRID_SIZE) + 2 * (i % GRID_SIZE) + f) % 5]));
+      for (const i of [0, 25, 50]) snap[i] = 'cyan';
+      board.restoreSnapshot(snap);
+      state.hasUserInteracted = interacted;
+      const scored = [];
+      let end = null;
+      events.on(EVENTS.SCORE, (e) => scored.push(e.score));
+      events.on(EVENTS.BONUS, (e) => scored.push(e.type));
+      events.on(EVENTS.CHAIN_END, (e) => { end = e; });
+      turn.resolveAtLoad();
+      clock.runAll();
+      expect(end.cubesCleared).toBeGreaterThanOrEqual(3);
+      if (interacted) {
+        expect(scored).toContain('boxedIn');
+        expect(end.points).toBe(end.cubesCleared * end.comboLevel);
+        expect(state.score).toBeGreaterThan(SCORE.boxedIn);
+      } else {
+        expect(scored).toEqual([]);
+        expect([end.points, end.score, state.score]).toEqual([0, 0, 0]);
+      }
     }
   });
 

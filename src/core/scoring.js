@@ -1,7 +1,8 @@
 /**
  * Scoring rules: the chain score and the bonuses a round of matches can earn. Pure; the
  * turn flow (game/turn.js) applies the points. The rules are the original
- * processMatches's, in its order, including which ones need the player to have clicked.
+ * processMatches's, in its order. Nothing scores before the player's first click (2.5:
+ * the original still scored Boxed In, Triple Threat and the chain score then).
  *
  * @typedef {import('./cube.js').LogicalCube} LogicalCube
  * @typedef {'boxedIn'|'tripleThreat'|'smartMove'|'lineClear'|'panelClear'} BonusType
@@ -62,10 +63,8 @@ export function clearedPanels(cubes, matched) {
 /**
  * Every bonus one round earns, in the order the original awards them.
  *
- * Before the first click (`interacted` false) only the corner bonuses count: the
- * original gates Smart Move, Line Clear and Panel Clear on it but not Boxed In or Triple
- * Threat. Smart Move only applies to the first round of a turn, when both swapped
- * cubes are highlighted.
+ * Before the first click (`interacted` false) none count. Smart Move only applies to the
+ * first round of a turn, when both swapped cubes are highlighted.
  *
  * @param {{ cubes: LogicalCube[], matched: LogicalCube[], comboLevel: number,
  *           swapped: { cube1: LogicalCube|null, cube2: LogicalCube|null }, interacted: boolean }} round
@@ -75,16 +74,15 @@ export function clearedPanels(cubes, matched) {
 export function roundBonuses({ cubes, matched, comboLevel, swapped, interacted }) {
     /** @type {Bonus[]} */
     const bonuses = [];
+    if (!interacted) return bonuses;
 
     const corner = cornerBonus(matched);
     if (corner) bonuses.push({ type: corner, points: SCORE[corner] });
 
-    if (comboLevel === 1 && swapped.cube1 && swapped.cube2 && interacted
+    if (comboLevel === 1 && swapped.cube1 && swapped.cube2
         && swapped.cube1.matchPhase > 0 && swapped.cube2.matchPhase > 0) {
         bonuses.push({ type: 'smartMove', points: SCORE.smartMove });
     }
-
-    if (!interacted) return bonuses;
 
     const lineClears = detectLineClears(cubes);
     if (lineClears > 0) bonuses.push({ type: 'lineClear', points: lineClears * SCORE.perLineClear, count: lineClears });

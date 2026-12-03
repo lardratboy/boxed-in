@@ -4,7 +4,7 @@ import { COLOR_KEYS, GRID_SIZE, OFFSET, SPACING, SPAWN_INDEX, WALL_POS } from '.
 import { Board } from '../../src/core/board.js';
 import { Vec3 } from '../../src/core/cube.js';
 import { findMatches } from '../../src/core/matching.js';
-import { mulberry32 } from '../../src/core/rng.js';
+import { mulberry32, shuffle } from '../../src/core/rng.js';
 
 const newBoard = (colorCount = 6, minMatchSize = 4, seed = 1000) => {
   const board = new Board({ colorKeys: COLOR_KEYS.slice(0, colorCount), minMatchSize });
@@ -110,6 +110,41 @@ describe('gravity and refill', () => {
     for (const rows of [board.leftWallRows, board.rightWallRows, board.floorStrips]) {
       for (const row of rows) expect(row).toHaveLength(GRID_SIZE);
     }
+  });
+
+  it('picks each refill\'s smart color for its final cell, with the wall\'s fixed coordinate -1 (2.5)', () => {
+    const board = newBoard();
+    const rnd = mulberry32(7);
+    const gone = board.cubes.filter(() => rnd() < 0.3);
+    board.cubes = board.cubes.filter((c) => !gone.includes(c));
+    board.updateRowArrays();
+    const asked = [];
+    const pick = board.pickSmartColor.bind(board);
+    board.pickSmartColor = (plane, gx, gy, gz) => { asked.push([plane, gx, gy, gz]); return pick(plane, gx, gy, gz); };
+    const before = new Set(board.cubes);
+    board.applyGravity();
+    const fresh = board.cubes.filter((c) => !before.has(c));
+    expect(fresh).toHaveLength(gone.length);
+    expect(asked).toEqual(fresh.map((c) => [c.plane, c.gridX, c.gridY, c.gridZ]));
+  });
+
+  it('a smart refill avoids a match with neighbors on its own wall (0.9 only saw neighbors across an edge)', () => {
+    // Every refill draw is 0: the odds draw always takes the smart path, and the shuffle always
+    // puts the same color first. Give that color two neighbors of the refill's cell on the left wall.
+    const board = newBoard(4, 3);
+    const first = shuffle(board.rules.colorKeys, () => 0)[0];
+    const at = (gy, gz) => board.find({ plane: 'left', gx: -1, gy, gz });
+    at(2, 3).colorKey = first;
+    at(1, 4).colorKey = first;
+    at(3, 4).colorKey = board.rules.colorKeys.find((k) => k !== first);
+    board.cubes = board.cubes.filter((c) => c !== at(2, 4));
+    board.updateRowArrays();
+    board.random = () => 0;
+    // What 0.9's refill asked for (fixed coordinate 0): no neighbors seen, so `first` is fine.
+    expect(board.pickSmartColor('left', 0, 2, 4)).toBe(first);
+    board.applyGravity();
+    const refill = at(2, 4);
+    expect(refill.colorKey).not.toBe(first);
   });
 
   it('settle returns the number of rounds that had matches and leaves none', () => {

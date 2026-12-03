@@ -11,6 +11,19 @@ import { DEFAULT_COLOR_MAP } from '../../src/persistence/colors.js';
 
 export const TURN_FUNCTIONS = ['selectCubeLogic', 'trySwap', 'processMatches', 'saveLifetimeScore'];
 
+/**
+ * Step 2.5's change to the original turn flow, as patches for loadOriginalFunctions: nothing
+ * scores before the first click. 0.9 skipped Smart Move, Line Clear and Panel Clear then, but
+ * still scored (and showed) Boxed In, Triple Threat and the chain score.
+ * @type {[string, string][]}
+ */
+export const TURN_PATCHES = [
+  ['            score += chainScore; animateScore(score);',
+    '            if (hasUserInteracted) { score += chainScore; animateScore(score); }'],
+  ['    if (cornerCleared) {', '    if (cornerCleared && hasUserInteracted) {'],
+  ['    } else if (allPlanes.size === 3) {', '    } else if (allPlanes.size === 3 && hasUserInteracted) {'],
+];
+
 export const cubeRef = (c) => `${c.plane}:${c.gridX},${c.gridY},${c.gridZ}:${c.colorKey}`;
 const v3 = (v) => [v.x, v.y, v.z];
 
