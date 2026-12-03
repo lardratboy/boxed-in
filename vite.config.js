@@ -1,8 +1,28 @@
 import { defineConfig } from 'vite';
 
+// The counter.dev analytics the prototype loads on every page view. The deploy workflow
+// (.github/workflows/ci.yml) builds with ANALYTICS=1, so only the published site counts
+// visits: not the dev server, tests or local builds.
+const analytics = {
+  name: 'analytics',
+  apply: 'build',
+  transformIndexHtml() {
+    if (process.env.ANALYTICS !== '1') return [];
+    return [{
+      tag: 'script',
+      attrs: { src: 'https://cdn.counter.dev/script.js', 'data-id': '7e2eb1d7-8adf-4c48-a2ce-fa85819300d1', 'data-utcoffset': '-7' },
+      injectTo: 'head',
+    }];
+  },
+};
+
 // Entry: index.html → src/main.js. The frozen prototype is still served in dev at
-// /original/boxed-in.html, for side-by-side comparison and the parity tests.
-export default defineConfig({
+// /original/boxed-in.html, for side-by-side comparison and the tests; builds leave it out.
+export default defineConfig(({ command, isPreview }) => ({
+  // GitHub Pages serves the game at https://lardratboy.github.io/boxed-in/; `vite preview` serves
+  // the build the same way. The dev server (and so every test) stays at /.
+  base: command === 'build' || isPreview ? '/boxed-in/' : '/',
+  plugins: [analytics],
   server: {
     port: 5173,
     strictPort: true,
@@ -15,4 +35,4 @@ export default defineConfig({
   test: {
     include: ['tests/unit/**/*.test.js'],
   },
-});
+}));
