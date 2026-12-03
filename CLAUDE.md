@@ -157,7 +157,6 @@ Commands (run `npx playwright install chromium` once per machine):
 - `npm run fixtures:capture`: re-capture `tests/fixtures/golden/seed-*.json` from the game (about 3 min), only for a deliberate
   gameplay change. `-- --check` re-captures and compares instead of writing; `-- --target original` captures from the original.
 - `npm run build`: production bundle in `dist/`, for the base path `/boxed-in/`. `npm run preview` serves it there.
-  `ANALYTICS=1` adds the counter.dev script (only the deploy job sets it).
 - Deploy: `.github/workflows/ci.yml` builds and unit-tests every PR. Once a day (10:00 UTC) it publishes `main` to
   https://lardratboy.github.io/boxed-in/, only if `main` has changed since the last successful deploy and its tests pass.
   A merge is therefore live by the next day. To publish sooner: `gh workflow run ci.yml` (same check), or add
