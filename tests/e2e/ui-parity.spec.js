@@ -8,7 +8,7 @@ import { reference } from './golden.js';
  * require the same UI after every step as the reference (tests/e2e/golden.js: the recording
  * tests/fixtures/golden/ui-tour.json, or the frozen original with REFERENCE=original):
  *   - text, classes and display of the HUD, every settings button and every overlay
- *   - the Collection, Colors, Sounds and debug-bar contents
+ *   - the Collection (its cards, summary and controls since 2.4), Colors, Sounds and debug-bar contents
  *   - localStorage (timestamps dropped) and the game state (board, score, RNG, combo)
  *   - every popup (blocks, bonus, chain flash) created during the step, in order
  * Toast texts and sound notes run on real-time timers, so they are compared once, for
@@ -50,6 +50,13 @@ function collect() {
     panels: Object.fromEntries(['goals-list', 'goals-stats', 'colors-list', 'sounds-list']
       .map((id) => [id, document.getElementById(id).innerHTML])),
     sort: [...document.querySelectorAll('#goals-sort .sort-btn.active')].map((b) => b.dataset.sort),
+    ...(document.getElementById('goals-summary') && {
+      collection: {
+        summary: document.getElementById('goals-summary').textContent,
+        scope: [...document.querySelectorAll('#goals-scope .sort-btn.active')].map((b) => b.dataset.scope),
+        size: document.getElementById('goals-size').value,
+      },
+    }),
     storage,
     game: { board: h.snapshotBoard().map((k) => (k ? CODES[k] : '.')).join(''), score: h.score(), rng: h.rngState(), combo: h.comboLevel(), selected: h.selected() },
     popups: window.__ui.popups.splice(0),
@@ -175,7 +182,11 @@ async function tour(page, url) {
 
   // Collection panel, sorts, reset dialog.
   await click('#settings-goals-btn'); await snap('collection open');
-  for (const sort of ['date', 'name', 'name', 'count']) { await click(`#goals-sort [data-sort="${sort}"]`); await snap(`sort ${sort}`); }
+  for (const sort of ['newest', 'completion', 'completion', 'count']) { await click(`#goals-sort [data-sort="${sort}"]`); await snap(`sort ${sort}`); }
+  await click('#goals-scope [data-scope="session"]'); await snap('scope session');
+  await page.selectOption('#goals-size', '4'); await snap('size 4');
+  await page.selectOption('#goals-size', 'corner'); await snap('size corner');
+  await page.selectOption('#goals-size', 'all'); await click('#goals-scope [data-scope="all"]'); await snap('scope all');
   await click('#reset-btn'); await snap('reset asks');
   await click('#reset-cancel'); await snap('reset cancelled');
   await click('#reset-btn'); await click('#reset-confirm-btn'); await snap('progress reset', 1800);

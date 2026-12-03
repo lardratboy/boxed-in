@@ -1,7 +1,7 @@
 /**
- * Progress tracking: records live play (clicked, not a replay) into the lifetime stats
- * and Collection by listening to turn events. Mirrors the original processMatches's
- * goalsManager calls.
+ * Progress tracking: records live play (clicked, not a replay) into the lifetime stats,
+ * awards and shape families by listening to turn events. Mirrors the original
+ * processMatches's goalsManager calls, plus the families (2.4).
  *
  * Subscribe this after the combo HUD (on CHAIN_END the HUD reads the previous best
  * combo before updateMaxCombo raises it) and after audio/game-sounds.js (a discovered
@@ -12,12 +12,17 @@ import { EVENTS } from '../game/events.js';
 /**
  * @param {import('../game/events.js').Emitter} events
  * @param {import('./progress.js').Progress} progress
+ * @param {import('./families.js').FamilyCollection} [families]
  */
-export function trackProgress(events, progress) {
+export function trackProgress(events, progress, families) {
     const live = (e) => e.interacted && !e.replaying;
 
     events.on(EVENTS.ROUND, (e) => {
-        if (live(e)) e.groups.forEach(group => progress.recordMatch(group));
+        if (!live(e)) return;
+        for (const group of e.groups) {
+            progress.recordMatch(group);
+            families?.record(group);
+        }
     });
 
     events.on(EVENTS.BONUS, (e) => {

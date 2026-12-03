@@ -86,10 +86,24 @@
             <h2>COLLECTION</h2>
             <button id="goals-close">✕</button>
         </div>
+        <div id="goals-scope">
+            <button class="sort-btn active" data-scope="all">All Time</button>
+            <button class="sort-btn" data-scope="session">This Session</button>
+        </div>
+        <div id="goals-summary"></div>
         <div id="goals-sort">
-            <button class="sort-btn active" data-sort="count">Count</button>
-            <button class="sort-btn" data-sort="date">Date</button>
-            <button class="sort-btn" data-sort="name">Name</button>
+            <button class="sort-btn active" data-sort="count">Most Found</button>
+            <button class="sort-btn" data-sort="newest">Newest</button>
+            <button class="sort-btn" data-sort="completion">Completion</button>
+            <select id="goals-size" aria-label="Show shapes of this size">
+                <option value="all">All sizes</option>
+                <option value="3">3 cubes</option>
+                <option value="4">4 cubes</option>
+                <option value="5">5 cubes</option>
+                <option value="6">6 cubes</option>
+                <option value="7+">7+ cubes</option>
+                <option value="corner">Corner</option>
+            </select>
         </div>
         <div id="goals-list"></div>
         <div id="goals-stats"></div>

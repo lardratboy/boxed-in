@@ -100,13 +100,19 @@ async function captureCase(browser, url, seed, settings) {
   }
 }
 
-/** Pretty JSON with one line per step, so fixture diffs stay readable. */
+/** Pretty JSON with one line per step (and per shape family), so fixture diffs stay readable. */
 function formatFile(file) {
   const { cases, ...head } = file;
   const headJson = JSON.stringify(head, null, 2).slice(0, -2);
   const caseJson = cases.map((c) => {
     const { steps, ...rest } = c;
-    const restJson = JSON.stringify(rest, null, 2).slice(0, -2).replace(/^/gm, '    ');
+    const families = rest.progress.families;
+    let restJson = JSON.stringify(rest, null, 2).slice(0, -2).replace(/^/gm, '    ');
+    if (families) {
+      const pretty = JSON.stringify(families, null, 2).replace(/^/gm, '        ').trimStart();
+      const lines = Object.entries(families).map(([sig, f]) => `          ${JSON.stringify(sig)}: ${JSON.stringify(f)}`);
+      restJson = restJson.replace(pretty, lines.length ? `{\n${lines.join(',\n')}\n        }` : '{}');
+    }
     const stepLines = steps.map((s) => `        ${JSON.stringify(s)}`).join(',\n');
     return `${restJson},\n      "steps": [\n${stepLines}\n      ]\n    }`;
   }).join(',\n');

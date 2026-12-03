@@ -48,12 +48,31 @@
 }
 #goals-close:hover { color: #ff6666; }
 
-#goals-sort {
+#goals-scope, #goals-sort {
     padding: 10px 20px;
     border-bottom: 1px solid rgba(153, 102, 255, 0.15);
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
 }
+#goals-scope { padding-bottom: 6px; border-bottom: none; }
+#goals-summary {
+    padding: 0 20px 8px;
+    color: #999;
+    font-size: 0.75rem;
+}
+#goals-size {
+    margin-left: auto;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid #333;
+    color: #bbb;
+    padding: 4px 6px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-family: 'Exo 2', sans-serif;
+}
+#goals-size option { background: #0d0d1a; }
 .sort-btn {
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid #333;
@@ -73,25 +92,38 @@
     overflow-y: auto;
     padding: 12px 20px;
 }
-.goal-item {
-    display: flex; align-items: center; gap: 12px;
-    padding: 10px 0;
-    border-bottom: 1px solid rgba(255,255,255,0.04);
+/* Shape-family cards (2.4) */
+.goals-empty { color: #666; font-size: 0.85rem; text-align: center; padding: 30px 0; font-style: italic; }
+.family-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 8px;
 }
-.goal-item:last-child { border-bottom: none; }
-.goal-icon { font-size: 1.4rem; width: 36px; text-align: center; }
-.goal-info { flex: 1; }
-.goal-name { font-weight: bold; color: #fff; font-size: 0.9rem; }
-.goal-name.undiscovered { color: #555; font-style: italic; }
-.goal-detail { color: #666; font-size: 0.7rem; margin-top: 2px; }
-.goal-count { 
-    font-family: 'Orbitron', sans-serif; 
-    color: #00ff88; 
-    font-size: 1rem;
-    min-width: 40px;
-    text-align: right;
+.family-card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(153, 102, 255, 0.2);
+    border-radius: 8px;
+    padding: 6px;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    min-width: 0;
 }
-.goal-count.zero { color: #333; }
+.family-card.corner { border-color: rgba(0, 212, 255, 0.35); }
+.family-top { display: flex; align-items: flex-start; justify-content: space-between; width: 100%; }
+.family-count { font-family: 'Orbitron', sans-serif; color: #00ff88; font-size: 0.7rem; }
+.family-name {
+    color: #ddd; font-size: 0.65rem; width: 100%; text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.family-pips { display: flex; gap: 2px; align-items: center; }
+.family-pips .pip { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); }
+.family-pips .pip.orient { border-radius: 1px; }
+.family-pips .pip.orient.found { background: #bb99ff; }
+.family-pips .pip-gap { width: 3px; }
+.family-walls { display: flex; gap: 3px; font-size: 0.55rem; font-family: 'Orbitron', sans-serif; }
+.family-walls .wall { color: #444; }
+.family-walls .wall.found { color: #00d4ff; }
+.family-badges { font-size: 0.7rem; min-height: 0.9rem; letter-spacing: 1px; }
+.family-more { height: 1px; }
 
 #goals-stats {
     padding: 12px 20px;

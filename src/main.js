@@ -10,6 +10,7 @@ import { Replay } from './game/replay.js';
 import { startNewGame } from './game/new-game.js';
 import { saveReplayLog } from './persistence/replay-log.js';
 import { Progress } from './persistence/progress.js';
+import { FamilyCollection } from './persistence/families.js';
 import { SettingsManager, loadEffects, loadGameSettings } from './persistence/settings.js';
 import { ColorManager } from './persistence/colors.js';
 import { trackProgress } from './persistence/track-progress.js';
@@ -43,8 +44,8 @@ const events = new Emitter();
 const state = new GameState(events);
 
 const progress = new Progress();
-const toast = new ShapeToast({ shapes: progress.shapes, sound });
-progress.onDiscover = key => toast.queueToast(key);
+const toast = new ShapeToast({ awards: progress.awards, sound });
+progress.onDiscover = key => toast.queueAward(key);
 
 const settings = new SettingsManager();
 // Read live by the render modules created next, and changed by the Effects panel.
@@ -69,6 +70,12 @@ const board = new Board({
 const colors = new ColorManager();
 const allColorKeys = Object.keys(colors.getColorMap());
 const rules = loadGameSettings(settings, allColorKeys);
+// Shape families: a 0.9 save's named shapes seed them the first time. Saved soon after a find,
+// and at once when the page is hidden or closed.
+const families = new FamilyCollection({ colorsInPlay: () => rules.activeColorKeys, shapes09: progress.data.shapes });
+families.onFind = find => toast.queueFind(find);
+window.addEventListener('pagehide', () => families.flush());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') families.flush(); });
 const cubeRenderer = new InstancedCubeRenderer(scene, {
     colorKeys: () => rules.activeColorKeys,
     getColor: key => colors.getColor(key),
@@ -101,7 +108,7 @@ connectParticles(events, particles, cubeRenderer);
 connectHud(events, hud);
 connectBonuses(events, new BonusPopups({ state, effects }));
 replay.connect();
-trackProgress(events, progress);
+trackProgress(events, progress, families);
 
 // ---- Input and panels ----
 const picker = new Picker(camera, cubeRenderer);
@@ -112,7 +119,7 @@ connectInput({
 
 /** @type {import('./ui/panels/context.js').UiContext} */
 const ui = {
-    state, sound, settings, colors, progress, effects, gameSettings: rules, allColorKeys, cubeRenderer, starfield, hud,
+    state, sound, settings, colors, progress, families, effects, gameSettings: rules, allColorKeys, cubeRenderer, starfield, hud,
     resetBoard: newGame, enterReplayMode: () => replay.enter(),
 };
 setupSettingsPanel(ui);
@@ -134,4 +141,4 @@ startRenderLoop({
 });
 turn.resolveAtLoad();
 
-if (import.meta.env.DEV) installTestHook({ board, state, turn, progress, camera, rules });
+if (import.meta.env.DEV) installTestHook({ board, state, turn, progress, families, camera, rules });
