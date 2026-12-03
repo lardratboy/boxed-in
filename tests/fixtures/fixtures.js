@@ -1,6 +1,7 @@
 /**
- * Shared access to the golden fixtures captured from the original
- * (scripts/capture-fixtures.js), for both the browser parity test and the Node one.
+ * Shared access to the golden fixtures (tests/fixtures/golden/seed-*.json, written by
+ * scripts/capture-fixtures.js), for both the browser parity test and the Node one. The same
+ * folder holds the e2e tours' recordings (tests/e2e/golden.js) and replay-0.9.json.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -16,12 +17,12 @@ export function encodeBoard(snapshot) {
   return snapshot.map((k) => (k === null ? '.' : COLOR_CODES[k] ?? '?')).join('');
 }
 
-const DIR = fileURLToPath(new URL('./original/', import.meta.url));
+const DIR = fileURLToPath(new URL('./golden/', import.meta.url));
 
-/** Every fixture file, parsed, in filename order. */
+/** Every fixture file (seed-*.json), parsed, in filename order. */
 export function loadFixtures() {
   return readdirSync(DIR)
-    .filter((f) => f.endsWith('.json'))
+    .filter((f) => /^seed-\d+\.json$/.test(f))
     .sort()
     .map((f) => JSON.parse(readFileSync(DIR + f, 'utf8')));
 }

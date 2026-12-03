@@ -3,12 +3,13 @@ import { loadFixtures } from '../fixtures/fixtures.js';
 import { loadGame, playMove, prepareGame, readProgress, readState, useOfflineAssets } from './driver.js';
 
 /**
- * Behavior parity: replay every golden fixture (captured from the original by
- * scripts/capture-fixtures.js) and require the same board, score, RNG state and combo
- * level after every move, and the same shape counts and stats at the end.
+ * Behavior parity: replay every golden fixture (tests/fixtures/golden/seed-*.json, captured
+ * from the game by scripts/capture-fixtures.js; first captured from the original in 1.1) and
+ * require the same board, score, RNG state and combo level after every move, and the same
+ * shape counts and stats at the end.
  *
- * PARITY_TARGET selects the page under test. It defaults to the refactored game;
- * set PARITY_TARGET=/original/boxed-in.html to check that the fixtures still reproduce.
+ * PARITY_TARGET selects the page under test. It defaults to the game; set
+ * PARITY_TARGET=/original/boxed-in.html to check whether the original still plays them.
  */
 const TARGET = process.env.PARITY_TARGET ?? '/index.html';
 const fixtures = loadFixtures();

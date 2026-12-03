@@ -5,6 +5,7 @@
  * production builds leave it out.
  */
 import * as THREE from 'three';
+import { canSwap } from '../core/adjacency.js';
 
 /** @param {import('../core/cube.js').LogicalCube} c */
 const ref = (c) => ({ plane: c.plane, gx: c.gridX, gy: c.gridY, gz: c.gridZ });
@@ -12,9 +13,9 @@ const ref = (c) => ({ plane: c.plane, gx: c.gridX, gy: c.gridY, gz: c.gridZ });
 /**
  * @param {{ board: import('../core/board.js').Board, state: import('../game/game-state.js').GameState,
  *           turn: import('../game/turn.js').Turn, progress: import('../persistence/progress.js').Progress,
- *           camera: THREE.Camera }} deps
+ *           camera: THREE.Camera, rules: { swapMode: string } }} deps
  */
-export function installTestHook({ board, state, turn, progress, camera }) {
+export function installTestHook({ board, state, turn, progress, camera, rules }) {
     const findCube = (r) => board.cubes.find(c => c.plane === r.plane && c.gridX === r.gx
         && c.gridY === r.gy && c.gridZ === r.gz && !c.isDying && c.matchPhase === 0);
     window.__boxedIn = {
@@ -32,6 +33,16 @@ export function installTestHook({ board, state, turn, progress, camera }) {
             if (!c) throw new Error(`cubeScreenPos: cube not found ${JSON.stringify(r)}`);
             const p = new THREE.Vector3(c.position.x, c.position.y, c.position.z).project(camera);
             return { x: (p.x + 1) / 2 * window.innerWidth, y: (-p.y + 1) / 2 * window.innerHeight };
+        },
+        cubes: () => board.cubes.filter(c => !c.isDying && c.matchPhase === 0)
+            .map(c => ({ ...ref(c), colorKey: c.colorKey })),
+        canSwap: (a, b) => canSwap(rules.swapMode, findCube(a), findCube(b)),
+        wouldMatch(a, b) {
+            const c1 = findCube(a), c2 = findCube(b);
+            [c1.colorKey, c2.colorKey] = [c2.colorKey, c1.colorKey];
+            const found = board.findMatches().length > 0;
+            [c1.colorKey, c2.colorKey] = [c2.colorKey, c1.colorKey];
+            return found;
         },
         swap(move) {
             const a = findCube(move.c1), b = findCube(move.c2);

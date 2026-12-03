@@ -1,49 +1,58 @@
 #!/usr/bin/env node
 /**
- * Capture golden fixtures from the frozen prototype (roadmap step 1.1).
+ * Capture the golden fixtures: the game's board, score, RNG state and combo level after
+ * every move of a fixed set of games. Fixtures are the record of how the game plays; parity
+ * tests (tests/e2e/parity.spec.js, tests/unit/parity.test.js) require the game to match them.
  *
- *   npm run fixtures:capture            write tests/fixtures/original/seed-<seed>.json
- *   npm run fixtures:capture -- --check re-capture and compare; exit 1 on any difference
+ *   npm run fixtures:capture                       capture from the game (/index.html), write
+ *                                                  tests/fixtures/golden/seed-<seed>.json
+ *   npm run fixtures:capture -- --check            re-capture and compare; exit 1 on any difference
+ *   npm run fixtures:capture -- --target original  capture from the frozen prototype instead
  *
- * For every seed × settings case it loads original/boxed-in.html offline, then plays
- * MOVES_PER_CASE moves. After each move it records the board, score, game RNG state and
- * combo level. Moves are picked by a separate mulberry32 stream (never the game's), and
- * prefer swaps that make a match so that chains, gravity and refills get exercised.
- * Only the original is ever captured; the refactor is checked against these files by
- * tests/e2e/parity.spec.js.
+ * Re-capture only in a PR that changes gameplay on purpose, and say why in the decision log
+ * (CLAUDE.md, Phase 2 rules). The fixtures were first captured from the original (step 1.1);
+ * the game reproduced them exactly, and from step 2.1 they are captured from the game.
+ * `--check --target original` shows whether the original still plays the same way.
+ *
+ * For every seed × settings case it loads the page offline through a Vite dev server (so the
+ * dev-only test hook is present), then plays MOVES_PER_CASE moves. Moves are picked by a
+ * separate mulberry32 stream (never the game's), and prefer swaps that make a match so that
+ * chains, gravity and refills get exercised. The picking runs in the page through the test
+ * hook (cubes, canSwap, wouldMatch), the same on both targets.
  */
 import { chromium } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+import { mulberry32 } from '../src/core/rng.js';
 import {
   SEEDS, SETTINGS_MATRIX, caseId, loadGame, playMove, prepareGame,
   readProgress, readState, useOfflineAssets,
 } from '../tests/e2e/driver.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const ORIGINAL_URL = pathToFileURL(`${ROOT}original/boxed-in.html`).href;
-const OUT_DIR = `${ROOT}tests/fixtures/original`;
+const TARGETS = { game: 'index.html', original: 'original/boxed-in.html' };
+const OUT_DIR = `${ROOT}tests/fixtures/golden`;
 const MOVES_PER_CASE = 40;
 const MATCH_MOVE_ODDS = 0.8;   // chance of preferring a matching swap when one exists
 const MAX_PROBES = 300;        // matching candidates tested per move (bounds free-swap mode)
 const CONCURRENCY = 6;
 
 /**
- * Pick the next move inside the original page, using its own rules and helpers.
- * Read-only: candidate swaps are probed by exchanging colorKey and swapping back.
+ * Pick the next move inside the page, through the test hook. Read-only: wouldMatch puts the
+ * board back as it was. The candidate order is the game's own cube order.
  */
 async function chooseMove(page, pickState) {
-  return page.evaluate(({ pickState, odds, maxProbes }) => {
-    /* global mulberry32, logicalCubes, swapMode, canSwapMoore, canSwapVonNeumann, findMatches */
-    const pick = mulberry32(pickState);
-    const board = logicalCubes.filter((c) => !c.isDying && c.matchPhase === 0);
-    const legal = (a, b) => (swapMode === 'free' ? true
-      : swapMode === 'moore' ? canSwapMoore(a, b) : canSwapVonNeumann(a, b));
+  return page.evaluate(({ pickState, odds, maxProbes, rngSource }) => {
+    // eslint-disable-next-line no-eval
+    const pick = eval(`(${rngSource})`)(pickState);
+    const h = window.__boxedIn;
+    const board = h.cubes();
     const pairs = [];
     for (let i = 0; i < board.length; i++) {
       for (let j = i + 1; j < board.length; j++) {
         const a = board[i], b = board[j];
-        if (a.colorKey !== b.colorKey && legal(a, b)) pairs.push([a, b]);
+        if (a.colorKey !== b.colorKey && h.canSwap(a, b)) pairs.push([a, b]);
       }
     }
     for (let i = pairs.length - 1; i > 0; i--) {
@@ -54,18 +63,15 @@ async function chooseMove(page, pickState) {
     let matches = false;
     if (pick() < odds) {
       for (const [a, b] of pairs.slice(0, maxProbes)) {
-        [a.colorKey, b.colorKey] = [b.colorKey, a.colorKey];
-        const found = findMatches().length > 0;
-        [a.colorKey, b.colorKey] = [b.colorKey, a.colorKey];
-        if (found) { chosen = [a, b]; matches = true; break; }
+        if (h.wouldMatch(a, b)) { chosen = [a, b]; matches = true; break; }
       }
     }
-    const ref = (c) => ({ plane: c.plane, gx: c.gridX, gy: c.gridY, gz: c.gridZ });
+    const ref = (c) => ({ plane: c.plane, gx: c.gx, gy: c.gy, gz: c.gz });
     return { move: { c1: ref(chosen[0]), c2: ref(chosen[1]) }, matches, pickState: pick.getState() };
-  }, { pickState, odds: MATCH_MOVE_ODDS, maxProbes: MAX_PROBES });
+  }, { pickState, odds: MATCH_MOVE_ODDS, maxProbes: MAX_PROBES, rngSource: mulberry32.toString() });
 }
 
-async function captureCase(browser, seed, settings) {
+async function captureCase(browser, url, seed, settings) {
   const context = await browser.newContext();
   const page = await context.newPage();
   const errors = [];
@@ -73,7 +79,7 @@ async function captureCase(browser, seed, settings) {
   try {
     await useOfflineAssets(page);
     await prepareGame(page, { seed, settings });
-    await loadGame(page, ORIGINAL_URL);
+    await loadGame(page, url);
 
     const initial = await readState(page);
     const steps = [];
@@ -119,18 +125,31 @@ async function runPool(jobs, limit) {
   return results;
 }
 
+function option(name, fallback) {
+  const i = process.argv.indexOf(`--${name}`);
+  return i >= 0 ? process.argv[i + 1] : fallback;
+}
+
+/** The file without its `source` line, which names the target. */
+const withoutSource = (text) => text.replace(/^  "source": .*\n/m, '');
+
 async function main() {
   const check = process.argv.includes('--check');
+  const target = option('target', 'game');
+  if (!TARGETS[target]) throw new Error(`--target must be one of ${Object.keys(TARGETS).join(', ')}`);
+  const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 5199, strictPort: false, open: false } });
+  await server.listen();
+  const url = new URL(TARGETS[target], server.resolvedUrls.local[0]).href;
   const browser = await chromium.launch();
   const started = Date.now();
   let failed = false;
   try {
     await mkdir(OUT_DIR, { recursive: true });
     for (const seed of SEEDS) {
-      const cases = await runPool(SETTINGS_MATRIX.map((s) => () => captureCase(browser, seed, s)), CONCURRENCY);
+      const cases = await runPool(SETTINGS_MATRIX.map((s) => () => captureCase(browser, url, seed, s)), CONCURRENCY);
       const text = formatFile({
         format: 1,
-        source: 'original/boxed-in.html',
+        source: TARGETS[target],
         note: 'Generated by scripts/capture-fixtures.js. Do not edit by hand. Board: 75 chars = left, right, floor faces; A-H = red green blue yellow magenta orange gray cyan; . = empty.',
         seed,
         movesPerCase: MOVES_PER_CASE,
@@ -139,17 +158,18 @@ async function main() {
       const path = `${OUT_DIR}/seed-${seed}.json`;
       if (check) {
         const existing = await readFile(path, 'utf8').catch(() => null);
-        const same = existing === text;
+        const same = existing !== null && withoutSource(existing) === withoutSource(text);
         failed ||= !same;
-        console.log(`${same ? 'same     ' : 'DIFFERENT'} ${path}`);
+        console.log(`${same ? 'same     ' : 'DIFFERENT'} ${path} (captured from ${TARGETS[target]})`);
       } else {
         await writeFile(path, text);
         const matching = cases.reduce((n, c) => n + c.matchingMoves, 0);
-        console.log(`wrote ${path}: ${cases.length} cases, ${matching}/${cases.length * MOVES_PER_CASE} matching moves`);
+        console.log(`wrote ${path} from ${TARGETS[target]}: ${cases.length} cases, ${matching}/${cases.length * MOVES_PER_CASE} matching moves`);
       }
     }
   } finally {
     await browser.close();
+    await server.close();
   }
   console.log(`done in ${((Date.now() - started) / 1000).toFixed(1)}s`);
   if (failed) process.exit(1);

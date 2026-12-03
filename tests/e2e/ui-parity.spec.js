@@ -1,10 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { loadFixtures } from '../fixtures/fixtures.js';
 import { installOriginalHook, useOfflineAssets } from './driver.js';
+import { reference } from './golden.js';
 
 /**
- * UI parity: drive the original and the refactored page through the same tour with real
- * mouse, touch and keyboard input, and require the same UI after every step:
+ * UI parity: drive the game through a tour with real mouse, touch and keyboard input, and
+ * require the same UI after every step as the reference (tests/e2e/golden.js: the recording
+ * tests/fixtures/golden/ui-tour.json, or the frozen original with REFERENCE=original):
  *   - text, classes and display of the HUD, every settings button and every overlay
  *   - the Collection, Colors, Sounds and debug-bar contents
  *   - localStorage (timestamps dropped) and the game state (board, score, RNG, combo)
@@ -12,7 +14,7 @@ import { installOriginalHook, useOfflineAssets } from './driver.js';
  * Toast texts and sound notes run on real-time timers, so they are compared once, for
  * the whole tour (toasts in order, notes as a multiset).
  *
- * Both pages get the same seed, the same seeded Math.random and the same settings.
+ * Every run gets the same seed, the same seeded Math.random and the same settings.
  * Moves run at gameSpeed 0; each step then waits out the UI's own real-time animations.
  */
 test.use({ hasTouch: true, launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } });
@@ -23,6 +25,8 @@ const CASE = fixture.cases.find((c) => c.id === 's1000-c6-m3-neumann');
 const cell = (plane, gx, gy, gz) => ({ plane, gx, gy, gz });
 
 function collect() {
+  // The board in the fixtures' letter code (tests/fixtures/fixtures.js), one letter a cell.
+  const CODES = { red: 'A', green: 'B', blue: 'C', yellow: 'D', magenta: 'E', orange: 'F', gray: 'G', cyan: 'H' };
   const read = (e) => (e ? [e.textContent, e.className, e.style.display, e.style.color] : null);
   const ids = ['score', 'blocks-counter', 'combo-display', 'combo-teaser', 'menu-button', 'settings-overlay',
     'goals-overlay', 'colors-overlay', 'effects-overlay', 'sounds-overlay', 'reset-confirm', 'debug-bar',
@@ -43,10 +47,11 @@ function collect() {
   return {
     elements: Object.fromEntries(ids.map((id) => [id, read(document.getElementById(id))])),
     multiplier: read(document.querySelector('#combo-display .combo-multiplier')),
-    panels: ['goals-list', 'goals-stats', 'colors-list', 'sounds-list'].map((id) => document.getElementById(id).innerHTML),
+    panels: Object.fromEntries(['goals-list', 'goals-stats', 'colors-list', 'sounds-list']
+      .map((id) => [id, document.getElementById(id).innerHTML])),
     sort: [...document.querySelectorAll('#goals-sort .sort-btn.active')].map((b) => b.dataset.sort),
     storage,
-    game: { board: h.snapshotBoard().join(','), score: h.score(), rng: h.rngState(), combo: h.comboLevel(), selected: h.selected() },
+    game: { board: h.snapshotBoard().map((k) => (k ? CODES[k] : '.')).join(''), score: h.score(), rng: h.rngState(), combo: h.comboLevel(), selected: h.selected() },
     popups: window.__ui.popups.splice(0),
   };
 }
@@ -186,7 +191,7 @@ async function tour(page, url) {
   return { steps, timed };
 }
 
-test('the UI behaves exactly like the original', async ({ browser }) => {
+test('the UI behaves exactly like the reference', async ({ browser }) => {
   // One page at a time, each in its own context: two live games side by side race each other
   // for frames, and the turn flow's timing then differs between them.
   const errors = [];
@@ -198,22 +203,22 @@ test('the UI behaves exactly like the original', async ({ browser }) => {
     await context.close();
     return result;
   };
-  const original = await run('/original/boxed-in.html');
   const ours = await run('/index.html');
+  const expected = await reference('ui-tour', ours, () => run('/original/boxed-in.html'), { share: ['goals-list', 'goals-stats', 'colors-list', 'sounds-list', 'storage'], delta: ['elements'] });
 
-  expect(ours.steps.map(([label]) => label)).toEqual(original.steps.map(([label]) => label));
-  for (const [i, [label, expected]] of original.steps.entries()) expect(ours.steps[i][1], label).toEqual(expected);
-  expect(ours.timed.toasts).toEqual(original.timed.toasts);
-  expect(ours.timed.notes).toEqual(original.timed.notes);
+  expect(ours.steps.map(([label]) => label)).toEqual(expected.steps.map(([label]) => label));
+  for (const [i, [label, want]] of expected.steps.entries()) expect(ours.steps[i][1], label).toEqual(want);
+  expect(ours.timed.toasts).toEqual(expected.timed.toasts);
+  expect(ours.timed.notes).toEqual(expected.timed.notes);
   expect(errors).toEqual([]);
 
   // The tour really exercised things.
-  const popups = original.steps.flatMap(([, s]) => s.popups ?? []);
+  const popups = expected.steps.flatMap(([, s]) => s.popups ?? []);
   expect(popups.some((p) => p.startsWith('bonus-message'))).toBe(true);
-  expect(original.timed.toasts.length).toBeGreaterThan(0);
-  const step = (label) => original.steps.find(([l]) => l === label)[1];
+  expect(expected.timed.toasts.length).toBeGreaterThan(0);
+  const step = (label) => expected.steps.find(([l]) => l === label)[1];
   expect(step('replay Home').game.board).not.toEqual(step('replay End').game.board);
   expect(step('right-click selects').game.selected).not.toBeNull();
   expect(step('tap selects').game.selected).not.toBeNull();
-  expect(original.timed.notes.length).toBeGreaterThan(50);
+  expect(expected.timed.notes.length).toBeGreaterThan(50);
 });

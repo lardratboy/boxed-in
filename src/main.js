@@ -134,4 +134,4 @@ startRenderLoop({
 });
 turn.resolveAtLoad();
 
-if (import.meta.env.DEV) installTestHook({ board, state, turn, progress, camera });
+if (import.meta.env.DEV) installTestHook({ board, state, turn, progress, camera, rules });
