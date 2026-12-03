@@ -66,9 +66,13 @@ export class ShapeToast {
         }
     }
 
-    /** @param {Toast} toast */
-    queue(toast) {
-        this.toastQueue.push(toast);
+    /**
+     * @param {Toast} toast
+     * @param {{ next?: boolean }} [opts]  next: show it before the toasts already waiting (a level-up, 2.8)
+     */
+    queue(toast, { next = false } = {}) {
+        if (next) this.toastQueue.unshift(toast);
+        else this.toastQueue.push(toast);
         if (!this.isShowingToast) this.showNextToast();
     }
 

@@ -14,9 +14,10 @@ const ref = (c) => ({ plane: c.plane, gx: c.gridX, gy: c.gridY, gz: c.gridZ });
  * @param {{ board: import('../core/board.js').Board, state: import('../game/game-state.js').GameState,
  *           turn: import('../game/turn.js').Turn, progress: import('../persistence/progress.js').Progress,
  *           families: import('../persistence/families.js').FamilyCollection,
- *           camera: THREE.Camera, rules: { swapMode: string } }} deps
+ *           camera: THREE.Camera, rules: { swapMode: string },
+ *           cubeRenderer: import('../render/cube-renderer.js').InstancedCubeRenderer, starfield: THREE.Group }} deps
  */
-export function installTestHook({ board, state, turn, progress, families, camera, rules }) {
+export function installTestHook({ board, state, turn, progress, families, camera, rules, cubeRenderer, starfield }) {
     const findCube = (r) => board.cubes.find(c => c.plane === r.plane && c.gridX === r.gx
         && c.gridY === r.gy && c.gridZ === r.gz && !c.isDying && c.matchPhase === 0);
     window.__boxedIn = {
@@ -30,6 +31,14 @@ export function installTestHook({ board, state, turn, progress, families, camera
         progress: () => JSON.parse(JSON.stringify(progress.data)),
         families: () => JSON.parse(JSON.stringify(families.families)),
         selected: () => (state.selectedCube ? ref(state.selectedCube) : null),
+        look() {
+            const mat = Object.values(cubeRenderer.meshes)[0].material;
+            return {
+                material: mat.type, shininess: mat.shininess ?? null, transparent: mat.transparent,
+                tints: starfield.userData.tints,
+                stars: starfield.children.map(l => Array.from(l.geometry.getAttribute('customColor').array.slice(0, 3))),
+            };
+        },
         cubeScreenPos(r) {
             const c = findCube(r);
             if (!c) throw new Error(`cubeScreenPos: cube not found ${JSON.stringify(r)}`);

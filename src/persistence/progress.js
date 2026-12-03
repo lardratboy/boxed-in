@@ -7,12 +7,15 @@
  * Saved shape: { shapes: { [awardKey]: { count, firstDate } }, stats: {...},
  * firstPlayed, lastPlayed }. load() fills in any award or stat missing from older saves.
  * Stats added since 0.9: bestMovePoints and bestMoveCubes (2.7), which with maxCombo are the
- * personal records. A 0.9 save starts them at 0: its best single move was never kept.
+ * personal records. A 0.9 save starts them at 0: its best single move was never kept. And level
+ * (2.8): the level the lifetime score has reached. It never goes down (replay's Play From Here can
+ * take the score back a little), and a save without it starts at the level its score has earned.
  * A 0.9 save also has the 0.9 named shapes under `shapes`: they are kept as they are,
  * no longer counted (2.4), and read once to seed the families.
  */
 import { RECORDS } from '../config.js';
 import { AWARDS, spanAward } from '../core/awards.js';
+import { levelFor } from '../core/levels.js';
 import { STORAGE_KEYS } from './storage.js';
 
 /**
@@ -58,12 +61,33 @@ export class Progress {
      */
     onRecord(records) {}
 
+    /**
+     * Called when the lifetime score raises the level. No-op here; the game overrides it to
+     * announce the level and what it unlocks.
+     * @param {{ from: number, to: number }} rise
+     */
+    onLevelUp(rise) {}
+
+    /**
+     * Raise the level to what the lifetime score has earned (it never goes down). Does not save:
+     * the caller saves with the lifetime score.
+     * @returns {{ from: number, to: number } | null} the rise, if any
+     */
+    updateLevel() {
+        const stats = this.data.stats;
+        const to = levelFor(stats.lifetimeScore || 0);
+        if (to <= stats.level) return null;
+        const rise = { from: stats.level, to };
+        stats.level = to;
+        return rise;
+    }
+
     getDefaultData() {
         const shapes = {};
         for (const key of Object.keys(this.awards)) shapes[key] = { count: 0, firstDate: null };
         return {
             shapes,
-            stats: { totalCubesCleared: 0, totalMatches: 0, maxCombo: 0, boxedInBonuses: 0, tripleThreats: 0, smartMoves: 0, lineClears: 0, panelClears: 0, lifetimeScore: 0, bestMovePoints: 0, bestMoveCubes: 0 },
+            stats: { totalCubesCleared: 0, totalMatches: 0, maxCombo: 0, boxedInBonuses: 0, tripleThreats: 0, smartMoves: 0, lineClears: 0, panelClears: 0, lifetimeScore: 0, bestMovePoints: 0, bestMoveCubes: 0, level: 1 },
             firstPlayed: new Date().toISOString(),
             lastPlayed: new Date().toISOString()
         };
@@ -81,6 +105,7 @@ export class Progress {
                 for (const key of Object.keys(defaults.stats)) {
                     if (data.stats[key] === undefined) data.stats[key] = defaults.stats[key];
                 }
+                data.stats.level = Math.max(data.stats.level, levelFor(data.stats.lifetimeScore || 0));
                 return data;
             }
         } catch (e) { console.warn('Failed to load goals:', e); }

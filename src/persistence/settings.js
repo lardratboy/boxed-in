@@ -2,7 +2,8 @@
  * Player preferences (Settings, Effects and Sounds panels), saved under
  * localStorage 'boxedIn_settings'. Moved verbatim from the original; only the storage
  * is injectable. Keys are part of players' saved data: never rename them.
- * Added since 0.9 (a save without them loads their default): howToPlaySeen (2.6), sndRecord (2.7).
+ * Added since 0.9 (a save without them loads their default): howToPlaySeen (2.6), sndRecord (2.7),
+ * cubeStyle and starfieldStyle (2.8: the chosen rewards, core/rewards.js ids).
  */
 import { STORAGE_KEYS } from './storage.js';
 
@@ -39,7 +40,9 @@ export class SettingsManager {
             sndInvalidSwap: true,
             sndGoalDiscovered: true,
             sndRecord: true,
-            howToPlaySeen: false // the how-to-play screen was closed once (it opens at load until then)
+            howToPlaySeen: false, // the how-to-play screen was closed once (it opens at load until then)
+            cubeStyle: 'classic', // the chosen Cube Style reward (used only while unlocked)
+            starfieldStyle: 'classic' // the chosen Starfield reward (used only while unlocked)
         };
     }
 

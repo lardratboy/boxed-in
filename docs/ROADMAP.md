@@ -137,7 +137,7 @@ Decisions (planned with the user on 2026-12-02):
       - New fields in `boxedIn_goals` stats get defaults, so saves from 0.9 load unchanged.
       - Beating a record shows a celebration popup and sound, with the existing combo-record teaser as the model.
       - The records are listed in the Collection panel's stats.
-- [ ] **2.8 Levels.**
+- [x] **2.8 Levels.**
       - The lifetime score sets a level, shown on the HUD with a progress bar toward the next one. Thresholds live in `config.js`.
       - Levels unlock cosmetic rewards, such as color themes, cube styles and starfields. Define the list in this step.
       - Players with progress from 0.9 start at the level their lifetime score has already earned.
@@ -642,3 +642,58 @@ Ideas for after 1.0:
   - Mutation check, each caught: records read after they are raised (1 unit test fails), the chain score left out of
     `movePoints` (82: all 81 headless parity cases and a records test), the celebration threshold off by one (2), and
     Best Move showing the cubes record (`records.spec`).
+- 2026-12-03 (2.8): **Levels.** The lifetime score sets a level, shown on the HUD under the score with a bar toward the next.
+  - **Thresholds:** level L takes 300 × (L−1)·L/2 points (`LEVELS.pointsPerStep` in `config.js`, `core/levels.js`), so each
+    level costs 300 more than the one before: level 2 at 300, 5 at 3,000, 10 at 13,500, 20 at 57,000. No cap. Default settings
+    score about 40 points a move (the fixtures' `c6-m4-moore` cases, after 2.5), so level 2 comes in about 8 moves, level 5
+    in about 75 and level 10 in about 340.
+  - **Saved** as the new stat `level` in `boxedIn_goals`. A save without it, such as 0.9's, starts at the level its
+    lifetime score has earned (a 0.9 player with 60,000 points opens at level 20).
+  - **It never goes down.** Replay's Play From Here adopts an older score, and the lifetime score follows it; the level stays.
+    The bar is then empty until the score catches up. Reset Progress sets it back to 1.
+  - **Collection progress does not count** (the question 2.4 left here): the level is the lifetime score's alone, as the
+    roadmap planned, so it is simple to read and to predict.
+  - **Level-up:** the HUD's level glows and a toast says what the level unlocks ("Level 3! Unlocked: Nebula starfield,
+    Neon palette") or when the next reward comes. The toast goes ahead of the shape toasts waiting; like any waiting toast it
+    counts toward 2.4's cap, so a find that follows it may join the shared "+N new shapes" toast.
+- 2026-12-03 (2.8): **Rewards**, all cosmetic (`core/rewards.js`): 4 color palettes, 3 cube styles and 3 starfields, at
+  levels 2 to 20. Each kind has a Classic choice open from level 1 that is exactly 0.9's look, and Classic is the default,
+  so nobody's game changes until they choose (and `render-parity` is unchanged).
+
+  | level | reward | | level | reward |
+  |---|---|---|---|---|
+  | 2 | Nebula starfield | | 10 | Glossy cubes |
+  | 3 | Neon palette | | 12 | Ember starfield |
+  | 4 | Matte cubes | | 14 | Sunset palette |
+  | 6 | Aurora starfield | | 17 | Glass cubes |
+  | 8 | Pastel palette | | 20 | Ocean palette |
+
+  - **Choosing:** a new ⭐ Level & Rewards panel in the menu shows the level and its progress and every reward, locked ones
+    with their level. It closes like How to Play (✕, Escape, a click outside that never reaches the board).
+  - **A palette sets the eight cube colors**, saved in `boxedIn_colors` as if picked in the Colors panel, which can still edit
+    them. In every palette no two colors are closer than 80 (RGB distance; Classic's closest pair, yellow and orange, is 86).
+  - **Cube style and starfield are settings** (`cubeStyle`, `starfieldStyle` in `boxedIn_settings`, default `classic`). A
+    choice is used only while unlocked: after Reset Progress the game draws Classic, and the choice comes back with the level.
+    Reset Progress leaves the colors alone: they belong to the Colors panel, which has its own reset.
+  - Starfields recolor the stars in place, each keeping its random shade, so no new random numbers are drawn.
+  - Checked by eye at 1280×800 and on an iPad viewport (834×1194): the HUD row, the panel, and every kind applied (Neon,
+    Glossy, Aurora; Ocean, Glass, Ember).
+- 2026-12-03 (2.8): Tests.
+  - Fixtures re-captured: the only change is the new `level` stat in each case's final progress, which equals the level of its
+    lifetime score in all 81 cases (levels 1 to 15).
+  - `ui-tour.json` re-recorded: `level` in saved progress, `cubeStyle` and `starfieldStyle` in saved settings, the menu's new
+    button, and the tour now reaches level 2: one more toast ("Level 2! Unlocked: Nebula starfield", shown second) and its
+    jingle's 4 notes; with it waiting, "New! Line (3) discovered" becomes a "+1 new shape" toast (2.4's cap). Game state is
+    unchanged. `replay-tour.json` and `saved-data.json` are unchanged.
+  - Differential tests leave out what was added since 0.9: the turn test the `level` stat, the progress test adds it to the
+    original's stats (at the level of the save's score), the settings test the two style settings, and the starfield test
+    the new `userData.shades`.
+  - New `tests/unit/levels.test.js` (thresholds, a 0.9 save's level, rises in live play and never back down, the rewards
+    list and palettes, palette, starfield and cube style applied) and `tests/e2e/levels.spec.js` (game only). The dev test
+    hook gains `look()`: the cubes' material and the starfield's tints. `smoke-game` opens the new panel.
+  - Full e2e run: 107 of 109 passed; `ui-parity` (the known toast timing, Backlog) and the new level toast test failed under
+    load and passed alone. That test assumed it could count waiting toasts from the ones shown; it now checks timing that
+    holds under load (passed 9 of 9 at 6 workers).
+  - Mutation check, each caught: a 0.9 save kept at level 1 (3 unit tests fail), the level going back down (2), a locked
+    reward used anyway (1), the starfield recolored without each star's shade (1), and the level-up toast queued behind the
+    others (`levels.spec`).

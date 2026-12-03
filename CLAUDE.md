@@ -82,6 +82,8 @@ src/
     families.js            a matched group's family across the three walls (unfold, corner families),
                            bit fields, completions, names, the 0.9 named shapes' families
     awards.js              Bridge, Trifecta, Panel Clear
+    levels.js              level thresholds on the lifetime score (LEVELS in config.js)
+    rewards.js             the cosmetic rewards levels unlock (palettes, cube styles, starfields), as data
     scoring.js             bonus rules (boxed in, triple threat, smart move, line, panel)
   game/
     events.js              event names and payload docs; a tiny emitter
@@ -100,11 +102,11 @@ src/
                            shape-drawing.js and collection-cards.js (the Collection's family cards),
                            replay-bar.js (also the export download and import file picker),
                            how-to-play.js (the how-to-play screen's text, as data, from the rules in play),
-                           records.js (the personal-record celebration),
-                           panels/{settings,effects,sounds,colors,collection,reset,how-to-play}.js
+                           records.js (the personal-record celebration), level.js (the HUD's level bar),
+                           panels/{settings,effects,sounds,colors,collection,reset,how-to-play,rewards}.js
                            (panels/context.js types the context every panel setup takes)
-  styles/                  CSS split by UI area, in the original's order so the cascade is unchanged (help.css and
-                           records.css, added in 2.6 and 2.7, come last and select only their own elements)
+  styles/                  CSS split by UI area, in the original's order so the cascade is unchanged (help.css,
+                           records.css and levels.css, added in 2.6 to 2.8, come last and select only their own elements)
   dev/test-hook.js         window.__boxedIn for the e2e tests (dev builds only)
 tests/
   unit/                    Vitest tests: core/, plus differential tests of game/, persistence/, audio/,
@@ -173,6 +175,8 @@ Commands (run `npx playwright install chromium` once per machine):
   visit and for a 0.9 save, keeps clicks off the board, closes every way without a click reaching the board, and follows
   the rules in play. The screen opens at load until `howToPlaySeen` is set, so every other test that writes
   `boxedIn_settings` sets it (`HELP_SEEN` in `tests/e2e/driver.js`; `prepareGame` does it).
+  `levels.spec.js` (game only) checks the 2.8 levels: a 0.9 save's level, a level-up on the HUD and its toast, the
+  Level & Rewards panel (locked and unlocked rewards, choices kept over a reload), and Reset Progress locking them again.
   `records.spec.js` (game only) checks the 2.7 personal records: the celebration card and fanfare, Text Popups off,
   the records in the Collection's stats, and a 0.9 save's records.
   The two tours and saved-data's Collection compare with `tests/fixtures/golden/<name>.json` (`tests/e2e/golden.js`). `REFERENCE=original` plays the

@@ -9,6 +9,9 @@
  *             textPopups: boolean, starfield: boolean, matchFlash: boolean, enabled: boolean }} Effects
  *   The Effects panel's choices (the original flairSettings), read live by render and UI.
  *
+ * applyLook redraws the cubes and stars with the rewards in use (after a choice, or a progress
+ * reset that locks them again).
+ *
  * @typedef {{
  *   state: import('../../game/game-state.js').GameState,
  *   sound: import('../../audio/sound-manager.js').RetroSoundManager,
@@ -22,6 +25,8 @@
  *   cubeRenderer: import('../../render/cube-renderer.js').InstancedCubeRenderer,
  *   starfield: { visible: boolean },
  *   hud: import('../hud.js').Hud,
+ *   levelDisplay: import('../level.js').LevelDisplay,
+ *   applyLook: () => void,
  *   resetBoard: () => void,
  *   enterReplayMode: () => void,
  * }} UiContext

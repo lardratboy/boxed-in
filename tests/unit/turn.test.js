@@ -131,10 +131,11 @@ const byCategory = (entries) => {
 };
 /**
  * Award counts and stats, apart from the personal records added in 2.7 (bestMovePoints,
- * bestMoveCubes): the original's turn flow does not keep them (tests/unit/records.test.js does).
+ * bestMoveCubes) and the level (2.8): the original's turn flow does not keep them
+ * (tests/unit/records.test.js and levels.test.js do).
  */
 const progressData = (p) => {
-  const { bestMovePoints, bestMoveCubes, ...stats } = p.data.stats;
+  const { bestMovePoints, bestMoveCubes, level, ...stats } = p.data.stats;
   return { shapes: Object.fromEntries(Object.entries(p.data.shapes).map(([k, v]) => [k, v.count])), stats };
 };
 
