@@ -73,6 +73,7 @@
             </div>
             <button class="settings-button" id="settings-replay-btn">⏮ Replay Mode</button>
             <button class="settings-button" id="settings-goals-btn">📖 Collection</button>
+            <button class="settings-button" id="settings-help-btn">❓ How to Play</button>
         </div>
     </div>
 </div>
@@ -190,6 +191,20 @@
         <div id="sounds-footer">
             <button id="sounds-all-on">All On</button>
             <button id="sounds-all-off">All Off</button>
+        </div>
+    </div>
+</div>
+
+<!-- How to Play (opens by itself until it has been closed once) -->
+<div id="help-overlay">
+    <div id="help-panel" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <div id="help-header">
+            <h2 id="help-title">HOW TO PLAY</h2>
+            <button id="help-close" aria-label="Close">✕</button>
+        </div>
+        <div id="help-body"></div>
+        <div id="help-footer">
+            <button id="help-play">Got it</button>
         </div>
     </div>
 </div>

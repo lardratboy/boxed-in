@@ -127,7 +127,7 @@ Decisions (planned with the user on 2026-12-02):
 
       The refill fix changes the RNG stream, so the replay format gains a version field. (Planned: replays from 0.9 still import.
       Changed at the user's request: nobody relies on old replay files, so the game refuses them; see the decision log.)
-- [ ] **2.6 How-to-play screen.**
+- [x] **2.6 How-to-play screen.**
       - Shown on the first visit, and from the menu after that.
       - Covers selecting and swapping (including across the edges where walls meet), matching N or more, chains, the bonuses, and
         the Collection.
@@ -170,6 +170,9 @@ Ideas for after 1.0:
   player sees nothing happen. Show a toast instead (found in 2.5).
 - `src/game/replay.js` is 392 lines, over the ~300 guideline (330 before 2.3, 375 before 2.5). Split the move log (`startLog`, `recordMove`,
   `recordSnapshot`, `exportData`) into its own module.
+- `ui-parity`'s toast list can differ under load: a new family gets its own toast or joins "+N new shapes" depending on how
+  many toasts still wait (`COLLECTION.toastMaxWaiting`), and toasts run on real timers. It failed once in 2.6's full e2e run
+  (102 of 103 passed) and passed alone. Drive the toast queue from the test's clock, or compare toasts as a set of finds.
 - The Collection panel's stats (11 rows of 2) take about half the panel on a short window (1280×800 shows two rows of cards).
   Consider folding them away or moving them to their own tab (found in 2.4; for 2.12 tablet polish).
 
@@ -578,3 +581,25 @@ Ideas for after 1.0:
     still becomes 5 families.
   - Mutation check, each caught: the right wall's refill passing 0 again (65 tests fail), corner bonuses before the first click (4),
     the chain score before the first click (7), and versionless files importing again (1).
+- 2026-12-03 (2.6): **How to Play.** A screen in the style of the other panels.
+  - **What it covers:** swapping (with a drawing of the corner showing a pair of neighbors across each edge), matching N or more,
+    chains and how they score, the five bonuses with their points, the Collection, and endless play with the replay keys.
+  - **It always matches the game:** the text is rebuilt each time the screen opens, from the rules in play (match size, swap
+    mode) and the points in `config.js` (`ui/how-to-play.js`).
+  - **When it shows:** it opens by itself on load until it has been closed once, recorded in the new setting `howToPlaySeen`
+    (`boxedIn_settings`, default false). The menu's new ❓ How to Play button opens it after that, over the menu.
+  - **0.9 players see it once too:** their saved settings lack the key. Decided on purpose: the game has changed since 0.9 (the
+    Collection), and one tap closes it. Their other settings load unchanged (tested).
+  - **Out of the way of play:** while it is open, clicks never reach the board. It closes with Got it, ✕, Escape, or a click or
+    tap outside the panel, and that click does not select the cube under it. Closing it is not a first click: scoring still
+    waits for a click on the board. The Got it button is 44 px tall for touch. Checked by eye at 1280×800 and on an iPad
+    (portrait and landscape).
+- 2026-12-03 (2.6): Tests.
+  - Unit tests: the content's sections, and that it follows the match size, the swap mode and `SCORE`. The settings differential
+    test against 0.9 now leaves out settings added since 0.9 (`SETTINGS_ADDED`) and checks that they load their defaults.
+  - New `how-to-play.spec.js` (8 tests, at 1920×1080 so that part of the board lies outside the panel).
+  - Other tests that write `boxedIn_settings` set `howToPlaySeen` (`HELP_SEEN`). `smoke-game` opens and closes the screen
+    from the menu. `ui-tour.json` re-recorded: in all 89 steps the only changes are the menu's new button and the saved key.
+  - Mutation check, each caught: a click outside the panel reaching the board, closing without recording it, the screen not
+    blocking the board (caught once the panel-click test clicked over a cube; at first it clicked an empty spot), opening at
+    every load, and a title that ignores the match size.

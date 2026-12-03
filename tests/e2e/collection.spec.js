@@ -29,7 +29,7 @@ async function open(page, saved = {}) {
     if (sessionStorage.getItem('seeded')) return; // a reload keeps what the game saved
     sessionStorage.setItem('seeded', '1');
     localStorage.clear();
-    localStorage.setItem('boxedIn_settings', JSON.stringify({ ...settings, soundEnabled: false }));
+    localStorage.setItem('boxedIn_settings', JSON.stringify({ ...settings, soundEnabled: false, howToPlaySeen: true }));
     for (const [k, v] of Object.entries(saved)) localStorage.setItem(k, v);
   }, { seed: SEED, settings: SETTINGS, saved });
   await loadGame(page, '/index.html');

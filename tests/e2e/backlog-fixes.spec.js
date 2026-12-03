@@ -18,7 +18,7 @@ async function open(page, saved = {}) {
   await page.addInitScript(({ seed, saved }) => {
     Date.now = () => seed;
     localStorage.clear();
-    localStorage.setItem('boxedIn_settings', JSON.stringify({ soundEnabled: false, colorCount: 6, swapMode: 'neumann' }));
+    localStorage.setItem('boxedIn_settings', JSON.stringify({ soundEnabled: false, colorCount: 6, swapMode: 'neumann', howToPlaySeen: true }));
     for (const [k, v] of Object.entries(saved)) localStorage.setItem(k, v);
   }, { seed: SEED, saved });
   await page.goto('/index.html');

@@ -2,6 +2,7 @@
  * Player preferences (Settings, Effects and Sounds panels), saved under
  * localStorage 'boxedIn_settings'. Moved verbatim from the original; only the storage
  * is injectable. Keys are part of players' saved data: never rename them.
+ * Added since 0.9 (a save without them loads their default): howToPlaySeen (2.6).
  */
 import { STORAGE_KEYS } from './storage.js';
 
@@ -36,7 +37,8 @@ export class SettingsManager {
             sndBoxedIn: true,
             sndSmartMove: true,
             sndInvalidSwap: true,
-            sndGoalDiscovered: true
+            sndGoalDiscovered: true,
+            howToPlaySeen: false // the how-to-play screen was closed once (it opens at load until then)
         };
     }
 

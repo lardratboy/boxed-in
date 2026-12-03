@@ -44,6 +44,12 @@ export async function useOfflineAssets(page) {
 }
 
 /**
+ * Settings that keep the how-to-play screen (2.6) from opening at load, for tests about something
+ * else: it would block clicks on the board. The original ignores the key.
+ */
+export const HELP_SEEN = { howToPlaySeen: true };
+
+/**
  * Must run before page.goto(): fixes the seed (the game seeds its RNG from Date.now())
  * and writes settings to the same localStorage key the game reads at startup.
  * @param {{ seed: number, settings: GameSettings }} opts
@@ -53,7 +59,7 @@ export async function prepareGame(page, { seed, settings }) {
     Date.now = () => seed;
     localStorage.clear();
     localStorage.setItem('boxedIn_settings', JSON.stringify({ ...settings, soundEnabled: false }));
-  }, { seed, settings });
+  }, { seed, settings: { ...settings, ...HELP_SEEN } });
 }
 
 /**

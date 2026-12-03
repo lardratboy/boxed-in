@@ -36,6 +36,7 @@ import { setupColorsPanel } from './ui/panels/colors.js';
 import { setupEffectsPanel } from './ui/panels/effects.js';
 import { setupSoundsPanel } from './ui/panels/sounds.js';
 import { setupResetDialog } from './ui/panels/reset.js';
+import { setupHowToPlay } from './ui/panels/how-to-play.js';
 import { installTestHook } from './dev/test-hook.js';
 
 // ---- Sound, game state, progress, settings ----
@@ -128,6 +129,7 @@ setupColorsPanel(ui);
 setupEffectsPanel(ui);
 setupSoundsPanel(ui);
 setupResetDialog(ui, collection);
+setupHowToPlay(ui); // opens at once on a first visit
 
 const debug = new DebugBar(document.getElementById('debug-bar'), picker);
 debug.connect();
