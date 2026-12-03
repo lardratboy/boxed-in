@@ -3,7 +3,7 @@
 Work top to bottom. Each step gets its own branch and PR. Tick a step's box in the PR that completes it.
 The rules for each phase are in `CLAUDE.md`.
 
-## Phase 1: Refactor into modules (behavior parity)
+## Phase 1: Refactor into modules (behavior parity). Done: `v0.9.0-modular`
 
 The approach replaces the original piece by piece. First the original script moves into `src/legacy.js`.
 Modules are then extracted from it one at a time, and the parity test stays green after every step
@@ -49,24 +49,83 @@ until `legacy.js` is gone.
 - [ ] Replay: `R`, arrow keys, Home/End, Space for auto-play, speed, slider, Play From Here, export, import, exit
 - [ ] Debug bar (`D`), window resize, and touch input on a phone
 
-## Phase 2: Make it a finished game (draft; to be shaped with the user after Phase 1)
+## Phase 2: Make it a finished game
 
-Open questions:
-- What is a session: endless play, limited moves, a timer, or levels built around goals? What ends a game?
-- Should the score be per game, with a high-score table, as well as the lifetime total?
-- Onboarding: a title screen, a how-to-play screen or a tutorial?
-- Target platform (mobile first?) and hosting (GitHub Pages?)
+The goal is a casual, friendly game of endless play, hosted on GitHub Pages, for desktop and tablet. Gameplay can now change,
+but each step changes only what it is about (rules in `CLAUDE.md`).
 
-Candidate work:
-- Game modes and game over
-- Title, pause and results screens
-- Per-game score and high scores, kept separate from the lifetime stats
-- Fixes from the Backlog
-- Upgrade three.js from r128 to the current release
-- Accessibility: reduced motion and colorblind support (the letter and number symbols are already in place)
-- Deployment and analytics policy
+Decisions (planned with the user on 2026-12-02):
+- **Session:** endless play. There is no game over, move limit or timer.
+- **Score:** no per-game score or high-score table, because an endless game has no end to score. Instead:
+  - **Personal records** for single moves: most points, longest chain, most cubes cleared. Beating one is celebrated.
+  - **Levels** on the lifetime score: a level and a progress bar on the HUD, with cosmetic unlocks along the way.
+- **Onboarding:** a how-to-play screen.
+- **Platform:** desktop and tablet first, with mouse and touch on large screens. Phones should work but are not the target.
+  Hosting is GitHub Pages.
 
-## Backlog (problems found in the original; fix them in Phase 2)
+- [ ] **2.1 Re-baseline the tests.** Until now the tests compared the game with the frozen original. From here on, the game changes
+      on purpose, so:
+      - Make `fixtures:capture` capture from `/index.html`.
+      - Make the golden fixtures the record of the game as of `v0.9.0-modular`.
+      - Decide what happens to the live side-by-side tests (render, UI and replay parity) once a step changes what they compare:
+        retire them, or point them at fixtures captured from our own game.
+
+      A step that changes gameplay on purpose re-captures the fixtures in its own PR and explains the change in the decision log.
+- [ ] **2.2 Deploy to GitHub Pages.**
+      - GitHub Actions runs the build and unit tests on every PR, and deploys `main` to Pages (set Vite's `base` for the repo path).
+      - The counter.dev analytics loads only in the deployed build (Backlog).
+      - Decide whether the original prototype is published too.
+      - Done when the game plays at the Pages URL on a desktop browser and on a tablet.
+- [ ] **2.3 Fix the Backlog bugs that do not change gameplay.** For replay:
+      - stepping past the last move
+      - the ⏸ button left showing
+      - a pending animated step that survives leaving replay
+      - Import and Export only reachable in replay mode
+
+      Also: fragile saved colors, particles that keep the old colors, the panels' `innerHTML` templates (`createElement` and
+      `textContent` instead), sound previews cut short while sound is off, and changing the color count mid-chain. Each fix gets a
+      test. Remove the tests that pinned the old behavior.
+- [ ] **2.4 Fix the Backlog bugs that change gameplay:**
+      - the smart refill that mostly does nothing
+      - u-shape and U-shape, which can never be discovered
+      - matches that fit no pattern missing from the stats (decide whether a Z counts as an S)
+      - the inconsistent scoring before the first click
+
+      The refill fix changes the RNG stream, so the replay format gains a version field. Replays from 0.9 must still import and
+      step through their saved board states. Decide whether animated playback of a 0.9 replay uses the old refill rules or is turned off.
+- [ ] **2.5 How-to-play screen.**
+      - Shown on the first visit, and from the menu after that.
+      - Covers selecting and swapping (including across the edges where walls meet), matching N or more, chains, the bonuses, and
+        the Collection.
+      - Works with mouse and touch, and stays out of the way of play.
+- [ ] **2.6 Personal records.**
+      - Track the best single move by points, the longest chain (the existing `maxCombo`) and the most cubes cleared in one move.
+      - New fields in `boxedIn_goals` stats get defaults, so saves from 0.9 load unchanged.
+      - Beating a record shows a celebration popup and sound, with the existing combo-record teaser as the model.
+      - The records are listed in the Collection panel's stats.
+- [ ] **2.7 Levels.**
+      - The lifetime score sets a level, shown on the HUD with a progress bar toward the next one. Thresholds live in `config.js`.
+      - Levels unlock cosmetic rewards, such as color themes, cube styles and starfields. Define the list in this step.
+      - Players with progress from 0.9 start at the level their lifetime score has already earned.
+      - Rewards are cosmetic only and never change the rules.
+- [ ] **2.8 Clean up Settings.** Fix the "Effects" row that only toggles spinning cubes, and remove the `flairEnabled` setting that
+      is saved but never used. Changing the color count keeps the lifetime score by design, now that the score drives levels.
+- [ ] **2.9 Upgrade three.js** from r128 to the current release. Re-capture the render test frames, and check visually that the
+      game still looks the same.
+- [ ] **2.10 Accessibility.** Respect `prefers-reduced-motion` (spin, popups, particles, screen flash). Add a colorblind-safe
+      palette option; the letter and number symbols are already in place.
+- [ ] **2.11 Tablet polish.**
+      - Touch targets and layout at tablet sizes, in portrait and landscape.
+      - Selecting and swapping with touch only, and the panels on a touch screen.
+      - Test on a real tablet. Touch on a phone is still unchecked from Phase 1; check it here too, as a secondary target.
+- [ ] **2.12 Release 1.0.** Run the playtest checklist on desktop and tablet, update the README, and tag `v1.0.0`.
+
+Ideas for after 1.0:
+- A daily challenge: the same seed for everyone and a fixed number of moves, with a score and the replay as proof. Seeded
+  boards and replay files make it cheap. It would be a second mode beside endless play, not a replacement.
+- A TypeScript migration, reconsidered when Phase 2 is done.
+
+## Backlog (problems found in the original; steps 2.3, 2.4 and 2.8 fix them)
 
 - **The smart refill mostly does nothing.** `applyGravity` passes `finalGridPos` with the wall's fixed coordinate set to `0`
   (e.g. `{gridX: 0, …}` for the left wall), but cubes on that face have `-1`. As a result, same-face checks in
@@ -76,8 +135,6 @@ Candidate work:
 - In Settings, the "Effects" row toggles only spinning cubes, but its label suggests all effects. The "…" button
   next to it opens the full Effects panel. This is confusing.
 - The `flairEnabled` / `flairSettings.enabled` setting is loaded but never used.
-- The score on screen is the lifetime score. Changing the color count resets the board but keeps the score. This is a design question
-  for Phase 2.
 - Replays keep only the last 25 moves (`maxWindow`).
 - The counter.dev analytics script loads in every environment, including local development.
 - **u-shape and U-shape can never be discovered.** They are rotations of c-shape and C-shape, which `classifyShape`
@@ -331,3 +388,12 @@ Candidate work:
   `flairSettings` → `effects`, `gameSettings` → `rules`.
 - 2026-12-02 (1.12): `game/replay.js` is 330 lines, a little over the module size guideline. It is the original's replay code moved
   verbatim, and splitting it now would only move code that has just been proven equal. Reconsider when Phase 2 fixes its Backlog bugs.
+- 2026-12-02 (2.0): Phase 2 planned with the user. The session is endless play with no game over. With no end to score, there is
+  no per-game score or high-score table. Personal records for single moves and levels on the lifetime score take their place,
+  with cosmetic unlocks. Onboarding is a how-to-play screen. The target is desktop and tablet on GitHub Pages. A daily
+  challenge with a fixed number of moves is an idea for after 1.0.
+- 2026-12-02 (2.0): The Backlog question of whether the on-screen score should be the lifetime score is settled: it is, by design,
+  because levels are built on it. Changing the color count keeps it.
+- 2026-12-02 (2.0): The Phase 1 rules in `CLAUDE.md` give way to Phase 2 rules. Gameplay may change, but only in the step that is
+  about it. Saved data from 0.9 keeps loading. A change to the RNG stream bumps the replay format version. A deliberate gameplay
+  change re-captures the fixtures in the same PR.
