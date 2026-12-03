@@ -11,16 +11,26 @@
  * opens when that chain ends (the original opened it at once, and the live chain ran on).
  *
  * The move log is part of players' saved data and of exported replay files: its shape and key
- * order ({ seed, settings, moves, snapshots, scores, rngStates, maxWindow }) must not change.
- * moves[i] leads from snapshots[i] to snapshots[i + 1]; scores and rngStates match snapshots.
+ * order ({ seed, settings, moves, snapshots, scores, rngStates, maxWindow, version }) must not
+ * change. moves[i] leads from snapshots[i] to snapshots[i + 1]; scores and rngStates match
+ * snapshots. `version` (REPLAY_FORMAT_VERSION, new in 2.5) names the gameplay rules the moves
+ * were played under; a file with another version (or none, as 0.9 exported) is not imported,
+ * because its moves would replay into different boards.
  *
  * @typedef {import('./turn.js').Turn} Turn
  * @typedef {{ plane: string, gx: number, gy: number, gz: number }} CubeRef
  * @typedef {{ c1: CubeRef, c2: CubeRef }} Move
  * @typedef {{ seed: number, settings: object, moves: Move[], snapshots: (string|null)[][],
- *             scores: number[], rngStates: number[], maxWindow: number }} MoveLog
+ *             scores: number[], rngStates: number[], maxWindow: number, version: number }} MoveLog
  */
 import { EVENTS } from './events.js';
+
+/**
+ * The replay format version. Bump it whenever a change makes the same moves play out differently
+ * (the RNG calls, refill or matching rules, scoring). 0.9's files had no version; 2 is 2.5's
+ * smart-refill fix and scoring before the first click.
+ */
+export const REPLAY_FORMAT_VERSION = 2;
 
 /** Playback speeds the speed button cycles through (1× is the default). */
 export const PLAYBACK_SPEEDS = [0.25, 0.5, 1, 2, 4, 8];
@@ -43,7 +53,10 @@ export class Replay {
     constructor({ board, state, events, swap, cancelTurn = () => {}, save = () => {}, schedule = (fn, ms) => setTimeout(fn, ms) }) {
         Object.assign(this, { board, state, events, swap, cancelTurn, save, schedule });
         /** @type {MoveLog} the live game's log (key order is part of the saved format) */
-        this.log = { seed: null, settings: {}, moves: [], snapshots: [], scores: [], rngStates: [], maxWindow: MAX_WINDOW };
+        this.log = {
+            seed: null, settings: {}, moves: [], snapshots: [], scores: [], rngStates: [],
+            maxWindow: MAX_WINDOW, version: REPLAY_FORMAT_VERSION,
+        };
         this.active = false;       // replay mode
         this.index = 0;            // snapshot shown
         /** @type {MoveLog|null} the log being replayed: the live one, or an imported file */
@@ -125,12 +138,16 @@ export class Replay {
 
     /**
      * Replay an imported file, from its first move (once a live chain under way has ended).
-     * Returns false if the file is not a replay.
+     * Returns false if the file is not a replay of this format version.
      * @param {MoveLog} data
      */
     load(data) {
         if (!data.snapshots || !data.moves || data.snapshots.length < 2) {
             console.warn('Invalid replay file');
+            return false;
+        }
+        if (data.version !== REPLAY_FORMAT_VERSION) {
+            console.warn(`Replay file is format ${data.version ?? 1}; this game plays format ${REPLAY_FORMAT_VERSION}`);
             return false;
         }
         if (!this.active && this.state.isProcessing) { this.pendingLoad = data; return true; }

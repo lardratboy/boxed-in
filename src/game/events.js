@@ -19,7 +19,8 @@
  *                 type is one of BONUS_TYPES in core/scoring.js
  * - SCORE         { score }  the score changed
  * - CHAIN_END     { comboLevel, cubesCleared, points, score, interacted, replaying }  no
- *                 matches remain; the turn is over. points = chain score (0 if none)
+ *                 matches remain; the turn is over. points = chain score (0 if none, or
+ *                 before the first click)
  * - CHAIN_CANCEL  { comboLevel, cubesCleared, score, interacted, replaying }  the turn was
  *                 abandoned mid-chain (Turn.cancel): no CHAIN_END and no chain score follow
  *

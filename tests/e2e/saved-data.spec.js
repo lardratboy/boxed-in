@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { loadFixtures } from '../fixtures/fixtures.js';
-import { installOriginalHook, loadGame, playMove, prepareGame, useOfflineAssets } from './driver.js';
+import {
+  ORIGINAL_REFILL_FIX, installOriginalHook, loadGame, patchOriginal, playMove, prepareGame, useOfflineAssets,
+} from './driver.js';
 import { reference } from './golden.js';
 
 /**
@@ -11,6 +13,10 @@ import { reference } from './golden.js';
  * Except the Collection: since 2.4 the game shows the families its 0.9 named shapes became,
  * the awards and new stats. What the game shows there is compared with a recording of the
  * game (tests/fixtures/golden/saved-data.json; UPDATE_GOLDEN=1 re-records it, golden.js).
+ *
+ * Since 2.5 the original is served with that step's refill fix (ORIGINAL_REFILL_FIX), so it deals
+ * and refills like the game: the fixture's moves play out the same, and both pages load the same board.
+ * The data it saves is still in 0.9's format, written by 0.9's code.
  */
 const ORIGINAL = '/original/boxed-in.html';
 const GAME = '/index.html';
@@ -22,6 +28,7 @@ const click = (page, sel) => page.locator(sel).dispatchEvent('click');
 /** Play the original and change settings, colors, effects and sounds; return its localStorage. */
 async function saveFromOriginal(page) {
   await useOfflineAssets(page);
+  await patchOriginal(page, ORIGINAL_REFILL_FIX);
   await prepareGame(page, { seed: SEED, settings: CASE.settings });
   // Saved dates (each shape's firstDate) tick one second per `new Date()`: two shapes found in the
   // same millisecond would otherwise tie, and the families' discovery order (2.4) would vary by run.
@@ -60,6 +67,7 @@ async function viewWithSavedData(browser, url, saved) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await useOfflineAssets(page);
+  if (url === ORIGINAL) await patchOriginal(page, ORIGINAL_REFILL_FIX);
   await page.addInitScript(({ seed, saved }) => {
     Date.now = () => seed;
     localStorage.clear();

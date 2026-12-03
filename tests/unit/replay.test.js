@@ -6,7 +6,7 @@ import { mulberry32 } from '../../src/core/rng.js';
 import { Emitter, EVENTS } from '../../src/game/events.js';
 import { GameState } from '../../src/game/game-state.js';
 import { Turn } from '../../src/game/turn.js';
-import { PLAYBACK_SPEEDS, Replay } from '../../src/game/replay.js';
+import { PLAYBACK_SPEEDS, REPLAY_FORMAT_VERSION, Replay } from '../../src/game/replay.js';
 import { startNewGame } from '../../src/game/new-game.js';
 import { Progress } from '../../src/persistence/progress.js';
 import { saveReplayLog } from '../../src/persistence/replay-log.js';
@@ -15,7 +15,7 @@ import { Hud, connectReplayScore } from '../../src/ui/hud.js';
 import { connectKeyboard } from '../../src/ui/keyboard.js';
 import { connectReplayBar } from '../../src/ui/replay-bar.js';
 import { manualClock } from './manual-clock.js';
-import { TURN_FUNCTIONS, cubeRef, originalTurnScope } from './original-game.js';
+import { TURN_FUNCTIONS, TURN_PATCHES, cubeRef, originalTurnScope } from './original-game.js';
 import { loadOriginalConst, loadOriginalFunctions, memoryStorage, originalSource } from './original-source.js';
 
 const REPLAY_FUNCTIONS = ['initMoveLog', 'recordMove', 'recordSnapshot', 'saveMoveLog', 'enterReplayMode',
@@ -97,7 +97,8 @@ function originalSide(cfg) {
   const scope = Object.assign(originalTurnScope({
     board, swapMode: cfg.swapMode, clock, log: () => {}, progress: new Progress(memoryStorage()), document: doc,
   }), {
-    moveLog: { seed: cfg.seed, settings: {}, moves: [], snapshots: [], scores: [], rngStates: [], maxWindow: 25 },
+    // 2.5 added the format version; the original's code never touches it.
+    moveLog: { seed: cfg.seed, settings: {}, moves: [], snapshots: [], scores: [], rngStates: [], maxWindow: 25, version: REPLAY_FORMAT_VERSION },
     gameSeed: cfg.seed, colorCount: cfg.colorCount, minMatchSize: cfg.minMatchSize,
     replayMode: false, replayIndex: 0, replayData: null, liveStateSnapshot: null, liveScore: 0,
     replayAutoPlaying: false, playbackCoefficient: 1, savedGameSpeed: null,
@@ -109,7 +110,7 @@ function originalSide(cfg) {
     window: { addEventListener: (type, fn) => { if (type === 'keydown') keydown = fn; } },
     debug: { toggle: () => log('debug') },
   });
-  const fns = loadOriginalFunctions([...TURN_FUNCTIONS, ...REPLAY_FUNCTIONS], scope, ORIGINAL_HANDLERS);
+  const fns = loadOriginalFunctions([...TURN_FUNCTIONS, ...REPLAY_FUNCTIONS], scope, ORIGINAL_HANDLERS, TURN_PATCHES);
   scope.gameSpeed = cfg.gameSpeed;
   fns.initMoveLog();
   return {
@@ -313,7 +314,8 @@ function playRandom(cfg, ops) {
 
 describe('replay: differential against the original', () => {
   const configs = [
-    { seed: 11, colorCount: 4, minMatchSize: 3, swapMode: 'moore', gameSpeed: 1 },
+    // Seed 11 until 2.5: the fixed smart refill changed its boards, and its session no longer auto-played.
+    { seed: 13, colorCount: 4, minMatchSize: 3, swapMode: 'moore', gameSpeed: 1 },
     { seed: 2024, colorCount: 5, minMatchSize: 3, swapMode: 'free', gameSpeed: 0.6 },
     { seed: 777, colorCount: 4, minMatchSize: 3, swapMode: 'neumann', gameSpeed: 0 },
     { seed: 31337, colorCount: 6, minMatchSize: 4, swapMode: 'moore', gameSpeed: 1.6 },
@@ -356,7 +358,26 @@ describe('replay: the rules in plain terms', () => {
     expect(log.snapshots.at(-1)).toEqual(s.board.snapshot());
     expect(log.rngStates.at(-1)).toBe(s.board.rng.getState());
     expect(Object.keys(JSON.parse(s.storage.getItem(STORAGE_KEYS.replay))))
-      .toEqual(['seed', 'settings', 'moves', 'snapshots', 'scores', 'rngStates', 'maxWindow']);
+      .toEqual(['seed', 'settings', 'moves', 'snapshots', 'scores', 'rngStates', 'maxWindow', 'version']);
+    expect(log.version).toBe(REPLAY_FORMAT_VERSION);
+  });
+
+  it('imports only files of this format version (2.5: 0.9 files had none)', () => {
+    const s = played(2);
+    const file = JSON.parse(JSON.stringify(s.replay.log));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { version, ...v09 } = file;
+      expect(version).toBe(REPLAY_FORMAT_VERSION);
+      for (const old of [v09, { ...file, version: 1 }, { ...file, version: REPLAY_FORMAT_VERSION + 1 }]) {
+        expect(s.replay.load(old)).toBe(false);
+        expect(s.replay.active).toBe(false);
+      }
+      expect(warn.mock.calls.map((c) => c[0])).toEqual([1, 1, REPLAY_FORMAT_VERSION + 1].map((v) =>
+        `Replay file is format ${v}; this game plays format ${REPLAY_FORMAT_VERSION}`));
+      expect(s.replay.load(file)).toBe(true);
+      expect(s.replay.active).toBe(true);
+    } finally { warn.mockRestore(); }
   });
 
   it('keeps only the last 25 moves', () => {
@@ -424,7 +445,7 @@ describe('replay: the rules in plain terms', () => {
 });
 
 describe('replay: interrupting an animated move (fixed in 2.3)', () => {
-  const cfg = { seed: 5, colorCount: 4, minMatchSize: 3, swapMode: 'moore', gameSpeed: 1 };
+  const cfg = { seed: 14, colorCount: 4, minMatchSize: 3, swapMode: 'moore', gameSpeed: 1 };
   /** Start a live move that makes a match, so a chain follows. */
   function matchingMove(s) {
     const live = s.board.cubes.filter((c) => !c.isDying && c.matchPhase === 0);

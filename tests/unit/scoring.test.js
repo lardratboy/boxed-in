@@ -87,11 +87,18 @@ describe('roundBonuses', () => {
     ]);
   });
 
-  it('awards only the corner bonuses before the first click (as the original does)', () => {
+  it('awards nothing before the first click (2.5: the original still awarded Boxed In and Triple Threat)', () => {
     const left = face('left', 1);
     const cubes = [...left, cube('right', 0, 0), cube('floor', 0, 0)];
-    expect(roundBonuses({ cubes, matched: cubes, comboLevel: 1, swapped: swapped(left[0], left[1]), interacted: false }))
-      .toEqual([{ type: 'boxedIn', points: SCORE.boxedIn }]);
+    const round = { cubes, matched: cubes, comboLevel: 1, swapped: swapped(left[0], left[1]) };
+    expect(roundBonuses({ ...round, interacted: true }).map((b) => b.type))
+      .toEqual(['boxedIn', 'smartMove', 'lineClear', 'panelClear']);
+    expect(roundBonuses({ ...round, interacted: false })).toEqual([]);
+    const tripleThreat = [cube('left', 2, 2), cube('right', 2, 2), cube('floor', 2, 2)];
+    expect(roundBonuses({ cubes: tripleThreat, matched: tripleThreat, comboLevel: 1, swapped: noSwap, interacted: true }))
+      .toEqual([{ type: 'tripleThreat', points: SCORE.tripleThreat }]);
+    expect(roundBonuses({ cubes: tripleThreat, matched: tripleThreat, comboLevel: 1, swapped: noSwap, interacted: false }))
+      .toEqual([]);
   });
 
   it('awards Smart Move only in the first round, and only if both swapped cubes matched', () => {

@@ -72,11 +72,13 @@ export function memoryStorage(initial = {}) {
  * @param {Record<string, unknown>} scope
  * @param {string} [statements]  more of the original's source (see {@link originalSource}) to run
  *   in the same scope after the declarations, e.g. its top-level event handler wiring
+ * @param {[string, string][]} [patches]  deliberate changes since 0.9, applied to the
+ *   declarations' source: each [from, to] must occur exactly once (see {@link patchSource})
  * @returns {Record<string, any>}  each declaration by name
  */
-export function loadOriginalDeclarations(heads, scope, statements = '') {
+export function loadOriginalDeclarations(heads, scope, statements = '', patches = []) {
   const names = heads.map((h) => h.match(/^(?:function|class)\s+(\w+)/)[1]);
-  const source = heads.map((h) => declaration(h)).join('\n') + '\n' + statements;
+  const source = patchSource(heads.map((h) => declaration(h)).join('\n'), patches) + '\n' + statements;
   const proxy = new Proxy(scope, {
     has: (target, key) => typeof key === 'string' && key in target,
   });
@@ -90,10 +92,25 @@ export function loadOriginalDeclarations(heads, scope, statements = '') {
  * @param {string[]} names  functions declared at column 0 as `function name(`
  * @param {Record<string, unknown>} scope
  * @param {string} [statements]
+ * @param {[string, string][]} [patches]
  * @returns {Record<string, Function>}
  */
-export function loadOriginalFunctions(names, scope, statements = '') {
-  return loadOriginalDeclarations(names.map((n) => `function ${n}(`), scope, statements);
+export function loadOriginalFunctions(names, scope, statements = '', patches = []) {
+  return loadOriginalDeclarations(names.map((n) => `function ${n}(`), scope, statements, patches);
+}
+
+/**
+ * Apply deliberate changes to the original's source, so a differential test can compare a
+ * module with "the original plus a documented fix". Each `from` must occur exactly once.
+ * @param {string} source @param {[string, string][]} patches
+ */
+export function patchSource(source, patches) {
+  for (const [from, to] of patches) {
+    const count = source.split(from).length - 1;
+    if (count !== 1) throw new Error(`patch target found ${count} times: ${from}`);
+    source = source.replace(from, () => to);
+  }
+  return source;
 }
 
 /**

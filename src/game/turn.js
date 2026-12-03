@@ -67,7 +67,7 @@ export class Turn {
 
     /**
      * The one-shot match check after the page loads (not scaled by gameSpeed). The board
-     * starts settled, so it normally finds nothing.
+     * starts settled, so it normally finds nothing; before the first click nothing scores.
      */
     resolveAtLoad() {
         this.later(() => { if (!this.state.isProcessing) this.processMatches(); }, TIMING.initialResolve);
@@ -167,15 +167,17 @@ export class Turn {
         }, TIMING.clear * state.gameSpeed);
     }
 
-    /** No matches remain: score the chain and end the turn. */
+    /** No matches remain: score the chain (not before the first click) and end the turn. */
     endChain() {
         const { state, events } = this;
         state.isProcessing = false;
         const cubesCleared = state.comboCubesTotal;
         let points = 0;
         if (cubesCleared > 0) {
-            points = chainPoints(cubesCleared, state.comboLevel);
-            state.addScore(points);
+            if (state.hasUserInteracted) {
+                points = chainPoints(cubesCleared, state.comboLevel);
+                state.addScore(points);
+            }
             state.comboCubesTotal = 0;
         }
         events.emit(EVENTS.CHAIN_END, {

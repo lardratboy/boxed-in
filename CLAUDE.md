@@ -54,13 +54,15 @@ decisions (endless play, personal records, levels, a how-to-play screen, desktop
   `smoke-game` keeps running on both pages.
 - **The RNG call order is part of the replay format.** Refills consume the seeded mulberry32 stream in this order:
   `pickSmartColor` → `fisherYatesShuffle` → `gameRandom`, and replays restore `rngState` for each move. A change to which or
-  how many calls are made bumps the replay format version, and replays from earlier versions must still import.
+  how many calls are made, or to any rule that makes the same moves play out differently (refill, matching, scoring), bumps
+  `REPLAY_FORMAT_VERSION` (`game/replay.js`). The game imports only replays of its own version: since 2.5, at the user's
+  request, older replay files are refused rather than kept importable (nobody relies on them).
   Cosmetic randomness (particles, bonus text tilt, starfield) uses `Math.random` and must never draw from the game RNG.
 - **Players' saved data keeps loading.** Keep the localStorage keys (`boxedIn_settings`, `boxedIn_colors`, `boxedIn_goals`,
   `boxedin-replay`, and `boxedIn_families` since 2.4). New fields get defaults when they are missing. Never rename or drop a field without a migration and a test
   that loads data saved by 0.9 (`tests/e2e/saved-data.spec.js` is the model).
-- **Keep the replay JSON fields** (`seed, settings, moves, snapshots, scores, rngStates, maxWindow`). New fields, such as a
-  format version, are added beside them, so replays exported by 0.9 still import.
+- **Keep the replay JSON fields** (`seed, settings, moves, snapshots, scores, rngStates, maxWindow`, and `version` since 2.5)
+  in that order. New fields are added after them.
 - `original/boxed-in.html` stays frozen as the record of build 0.9.
 
 ## Target architecture
@@ -154,13 +156,14 @@ Commands (run `npx playwright install chromium` once per machine):
   For a quick run use `npx playwright test --grep "s1000-c6|smoke"`. Parity tests `/index.html` by default;
   `PARITY_TARGET=/original/boxed-in.html` checks whether the original still plays the fixtures. `smoke-game.spec.js` runs
   a boot test and a UI tour (every panel, toggle and replay control) on both pages, and fails on any page error.
-  `render-parity.spec.js` requires the game to draw the same pixels as the original (deterministic frames, seeded `Math.random`).
+  `render-parity.spec.js` requires the game to draw the same pixels as the original (deterministic frames, seeded `Math.random`),
+  which since 2.5 is served with that step's refill fix (`patchOriginal` in `tests/e2e/driver.js`) so both deal the same board.
   `saved-data.spec.js` requires the game to load data saved by the original the way the original does, apart from
   the Collection, which since 2.4 it compares with a recording of the game (`saved-data.json`).
   `ui-parity.spec.js` (about 1 min) plays a tour with real mouse, touch and keyboard input (cube clicks, every panel and toggle,
   the debug bar, replay keys) and requires the DOM, localStorage, game state, popups, toasts and sound notes of the recording.
-  `replay-parity.spec.js` (about 40 s) exports a replay, imports `replay-0.9.json` with a real file chooser, and drives the whole
-  replay bar over it, comparing every step and export with the recording.
+  `replay-parity.spec.js` (about 40 s) exports a replay, checks that `replay-0.9.json` is refused, imports the export with a real
+  file chooser, and drives the whole replay bar over it, comparing every step and export with the recording.
   `backlog-fixes.spec.js` (game only) checks the 2.3 fixes that only show in the page, and `collection.spec.js` (game
   only) the 2.4 Collection: lazy cards, its controls, a 0.9 save's families, saving on pagehide, reset.
   The two tours and saved-data's Collection compare with `tests/fixtures/golden/<name>.json` (`tests/e2e/golden.js`). `REFERENCE=original` plays the

@@ -56,6 +56,36 @@ export async function prepareGame(page, { seed, settings }) {
   }, { seed, settings });
 }
 
+/**
+ * Step 2.5's deliberate change to gameplay, as patches to the original's source: the smart refill
+ * is given each wall's real fixed coordinate (-1) instead of 0, as Board.applyGravity does.
+ * @type {[string, string][]}
+ */
+export const ORIGINAL_REFILL_FIX = [
+  ["'left', null, { gridX: 0, gridY: y, gridZ: newZ });", "'left', null, { gridX: -1, gridY: y, gridZ: newZ });"],
+  ["'right', null, { gridX: newX, gridY: y, gridZ: 0 });", "'right', null, { gridX: newX, gridY: y, gridZ: -1 });"],
+  ["'floor', null, { gridX: x, gridY: 0, gridZ: newZ });", "'floor', null, { gridX: x, gridY: -1, gridZ: newZ });"],
+];
+
+/**
+ * Must run before page.goto(): serve original/boxed-in.html with `patches` applied, so a test can
+ * compare the game with "the original plus a documented change". The file itself stays frozen.
+ * Each [from, to] must occur exactly once in the page.
+ * @param {import('@playwright/test').Page} page @param {[string, string][]} patches
+ */
+export async function patchOriginal(page, patches) {
+  await page.route(/\/original\/boxed-in\.html$/, async (route) => {
+    const response = await route.fetch();
+    let body = await response.text();
+    for (const [from, to] of patches) {
+      const count = body.split(from).length - 1;
+      if (count !== 1) throw new Error(`patch target found ${count} times in the original: ${from}`);
+      body = body.replace(from, () => to);
+    }
+    await route.fulfill({ response, body });
+  });
+}
+
 /** Build the hook from the original's globals. No-op if the page already provides one. */
 export async function installOriginalHook(page) {
   await page.evaluate(() => {

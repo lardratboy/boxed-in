@@ -66,8 +66,8 @@ export function areNeighbors(c1, c2) {
 /**
  * Is `cube` 4-adjacent to the cell (plane, gx, gy, gz)? Used to pick refill colors.
  * On the same face it also requires the face's fixed coordinate to match (left: gx,
- * right: gz, floor: gy). The original's callers pass 0 there instead of -1, so
- * same-face neighbors never count (see Backlog in docs/ROADMAP.md). Kept as is for parity.
+ * right: gz, floor: gy), so callers pass -1 there. (The original's refill passed 0, so
+ * same-face neighbors never counted; Board.applyGravity passes -1 since 2.5.)
  * @param {GridCell} cube @param {Plane} plane @param {number} gx @param {number} gy @param {number} gz
  * @returns {boolean}
  */

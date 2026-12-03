@@ -121,12 +121,12 @@ Decisions (planned with the user on 2026-12-02):
         N cells, and a counter for the rest.
       - **Score and RNG.** Neither changes: collecting only tracks progress. Fixtures change only because the stats now count every
         match. Re-capture them and say why in the decision log. Whether Levels (2.8) count Collection progress is decided there.
-- [ ] **2.5 Fix the Backlog bugs that change gameplay:**
+- [x] **2.5 Fix the Backlog bugs that change gameplay:**
       - the smart refill that mostly does nothing
       - the inconsistent scoring before the first click
 
-      The refill fix changes the RNG stream, so the replay format gains a version field. Replays from 0.9 must still import and
-      step through their saved board states. Decide whether animated playback of a 0.9 replay uses the old refill rules or is turned off.
+      The refill fix changes the RNG stream, so the replay format gains a version field. (Planned: replays from 0.9 still import.
+      Changed at the user's request: nobody relies on old replay files, so the game refuses them; see the decision log.)
 - [ ] **2.6 How-to-play screen.**
       - Shown on the first visit, and from the menu after that.
       - Covers selecting and swapping (including across the edges where walls meet), matching N or more, chains, the bonuses, and
@@ -159,22 +159,16 @@ Ideas for after 1.0:
   boards and replay files make it cheap. It would be a second mode beside endless play, not a replacement.
 - A TypeScript migration, reconsidered when Phase 2 is done.
 
-## Backlog (problems found in the original; steps 2.5 and 2.9 fix them)
+## Backlog (problems found along the way; step 2.9 fixes the Settings ones)
 
-- **The smart refill mostly does nothing.** `applyGravity` passes `finalGridPos` with the wall's fixed coordinate set to `0`
-  (e.g. `{gridX: 0, …}` for the left wall), but cubes on that face have `-1`. As a result, same-face checks in
-  `isAdjacentToPosition` never match, and only neighbors across an edge are considered (original lines ~2764–2797,
-  3189, 3205, 3221). Fixing this changes which colors refill and so breaks replay determinism. Bump the replay format
-  version when fixing it.
 - In Settings, the "Effects" row toggles only spinning cubes, but its label suggests all effects. The "…" button
   next to it opens the full Effects panel. This is confusing.
 - The `flairEnabled` / `flairSettings.enabled` setting is loaded but never used.
 - Replays keep only the last 25 moves (`maxWindow`).
-- **Scoring before the first click is inconsistent.** Until `hasUserInteracted` is set, Smart Move, Line Clear and Panel Clear
-  are skipped, but Boxed In, Triple Threat and the chain score still count. It is latent, because the only turn that runs before a click is
-  the load-time check, on a board that `reset()` has already settled. Pinned in `tests/unit/scoring.test.js` and `turn.test.js`.
 - The move log saved under `boxedin-replay` is never read back. It is write-only.
-- `src/game/replay.js` is 375 lines, over the ~300 guideline (330 before 2.3). Split the move log (`startLog`, `recordMove`,
+- An import that fails (not a replay, or another format version, such as a file from 0.9) only warns in the console: the
+  player sees nothing happen. Show a toast instead (found in 2.5).
+- `src/game/replay.js` is 392 lines, over the ~300 guideline (330 before 2.3, 375 before 2.5). Split the move log (`startLog`, `recordMove`,
   `recordSnapshot`, `exportData`) into its own module.
 - The Collection panel's stats (11 rows of 2) take about half the panel on a short window (1280×800 shows two rows of cards).
   Consider folding them away or moving them to their own tab (found in 2.4; for 2.12 tablet polish).
@@ -547,3 +541,40 @@ Ideas for after 1.0:
     clock, two shapes found in the same millisecond tied, and the families' order changed between runs (seen while recording).
   - `smoke-game` checks the new panel on the game. New `collection.spec.js` (game only): a 531-family collection rendering page by
     page, the size filter and sorts, a 0.9 save's families, a find that only `pagehide` saves, and reset.
+- 2026-12-03 (2.5): **The smart refill works.** `Board.applyGravity` now gives each refill's final cell with the wall's real
+  fixed coordinate (-1) instead of 0, so `pickSmartColor` sees neighbors on the same wall, not only across an edge.
+  `pickSmartColor`, `wouldCreateMatch` and `isAdjacentToPosition` are unchanged, and each refill still makes `colors.length`
+  RNG calls, but it picks other colors. So boards differ from the first deal on (`settle` refills too), and so does the RNG stream.
+  The effect, measured over the fixtures' 3,240 scripted moves (80% picked to match):
+
+  | per matching move     | before | after |
+  |-----------------------|--------|-------|
+  | rounds (combo level)  | 2.39   | 2.12  |
+  | chains of 2+ rounds   | 43.8%  | 40.8% |
+  | cubes cleared         | 13.2   | 10.8  |
+  | groups matched        | 3.42   | 2.78  |
+
+  Score per move fell from 115.5 to 74.4 (−36%): fewer free cascades. Step 2.8 should set its level thresholds with this rate.
+- 2026-12-03 (2.5): **Nothing scores before the first click.** No bonus (0.9 still scored Boxed In and Triple Threat) and no chain
+  score. Only the load-time check runs before a click, on a board that is already settled, so players never saw the difference.
+- 2026-12-03 (2.5): **Replay format 2.** The move log gains `version: 2` after `maxWindow` (`REPLAY_FORMAT_VERSION` in
+  `game/replay.js`). At the user's request, the plan to keep 0.9 replays importable is dropped: nobody relies on old replay files.
+  Import refuses any other version (0.9's files have none, so they count as format 1) with a console warning. The version is
+  bumped whenever the same moves would play out differently. `CLAUDE.md`'s replay rules are updated to match.
+- 2026-12-03 (2.5): Tests.
+  - Fixtures re-captured (`--check` reproduces them). `PARITY_TARGET=/original/boxed-in.html` no longer plays them.
+  - Differential tests now compare with **the original plus the 2.5 changes**, applied to its source as patches that must each
+    match exactly once; the frozen file is untouched. Unit tests patch the turn flow's scoring (`TURN_PATCHES`) through the new
+    `patches` argument of `loadOriginalFunctions`. `render-parity` and `saved-data` serve the original with the refill fix
+    (`patchOriginal`, `ORIGINAL_REFILL_FIX` in `tests/e2e/driver.js`), so both pages deal the same board. Without that patch
+    `render-parity` fails in 18 of its frames.
+  - The replay differential session seed 11 became 13: with the new boards, seed 11's session never auto-played.
+  - New tests: every refill asks for its own final cell; a refill avoids a match with neighbors on its own wall where 0.9's
+    lookup saw none; no bonus and no chain score before the first click; import refuses formats 1 and 3.
+  - `ui-tour.json` re-recorded. What changed is board, RNG, score, combo, blocks counter, popups, toasts, notes, saved progress
+    and the Collection, all from the new boards; the UI is otherwise the same. `replay-tour.json` re-recorded: the tour now imports
+    the game's own export (format 2) and first checks that `replay-0.9.json` is refused and changes nothing. `REFERENCE=original`
+    no longer matches it. `saved-data.json` re-recorded: the patched original plays the re-picked fixture moves, and its 0.9 save
+    still becomes 5 families.
+  - Mutation check, each caught: the right wall's refill passing 0 again (65 tests fail), corner bonuses before the first click (4),
+    the chain score before the first click (7), and versionless files importing again (1).

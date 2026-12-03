@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { loadFixtures } from '../fixtures/fixtures.js';
-import { installOriginalHook, useOfflineAssets } from './driver.js';
+import { ORIGINAL_REFILL_FIX, installOriginalHook, patchOriginal, useOfflineAssets } from './driver.js';
 
 /**
  * Render parity: the refactored page draws exactly the same pixels as the original.
+ * Since 2.5 the original is served with that step's smart-refill fix (ORIGINAL_REFILL_FIX),
+ * so both pages deal and refill the same colors; the renderer itself is the original's.
  *
  * Rendering is made deterministic on both pages: Math.random is seeded (starfield,
  * particles), requestAnimationFrame and performance.now are replaced so the test steps
@@ -18,6 +20,7 @@ const CASE = fixture.cases.find((c) => c.id === 's1000-c6-m3-neumann');
 
 async function frames(page, url, extraSettings) {
   await useOfflineAssets(page);
+  if (url.startsWith('/original/')) await patchOriginal(page, ORIGINAL_REFILL_FIX);
   await page.addInitScript(({ seed, settings }) => {
     Date.now = () => seed;
     localStorage.clear();
