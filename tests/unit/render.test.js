@@ -116,10 +116,28 @@ describe('ParticlePool matches the original', () => {
   it('bursts from each popping cube in its color (CUBE_POP)', () => {
     const events = new Emitter();
     const calls = [];
-    connectParticles(events, { explode: (...a) => calls.push(a) }, (k) => `hex:${k}`);
+    connectParticles(events, { explode: (...a) => calls.push(a) }, { colorOf: (k) => `hex:${k}` });
     const cube = { position: { x: 1, y: 2, z: 3 }, colorKey: 'blue' };
     events.emit(EVENTS.CUBE_POP, { cube, groupIndex: 0, index: 0, interacted: false });
     expect(calls).toEqual([[cube.position, 'hex:blue']]);
+  });
+
+  it('bursts in the color the cubes are drawn in, which changes when the colors are applied (fixed in 2.3)', () => {
+    const colors = { ...DEFAULT_COLOR_MAP };
+    const renderer = new InstancedCubeRenderer(new THREE.Scene(), {
+      colorKeys: () => COLOR_KEYS.slice(0, 6), getColor: (k) => colors[k], effects: { matchFlash: true },
+      createTexture: () => new THREE.Texture(),
+    });
+    const events = new Emitter();
+    const calls = [];
+    connectParticles(events, { explode: (_, hex) => calls.push(hex) }, renderer);
+    const pop = () => events.emit(EVENTS.CUBE_POP, { cube: { position: {}, colorKey: 'red' }, groupIndex: 0, index: 0 });
+    pop();
+    colors.red = 0x123456;   // edited in the Colors panel, not applied yet: cubes are still the old red
+    pop();
+    renderer.updateTextures(false); // Apply
+    pop();
+    expect(calls).toEqual([DEFAULT_COLOR_MAP.red, DEFAULT_COLOR_MAP.red, 0x123456]);
   });
 });
 

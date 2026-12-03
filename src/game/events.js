@@ -20,6 +20,8 @@
  * - SCORE         { score }  the score changed
  * - CHAIN_END     { comboLevel, cubesCleared, points, score, interacted, replaying }  no
  *                 matches remain; the turn is over. points = chain score (0 if none)
+ * - CHAIN_CANCEL  { comboLevel, cubesCleared, score, interacted, replaying }  the turn was
+ *                 abandoned mid-chain (Turn.cancel): no CHAIN_END and no chain score follow
  *
  * Replay events (game/replay.js); `last` is the index of the last board state:
  * - REPLAY_OPEN      { index, last }  replay mode started, showing board state `index`
@@ -43,6 +45,7 @@ export const EVENTS = Object.freeze({
     BONUS: 'bonus',
     SCORE: 'score',
     CHAIN_END: 'chainEnd',
+    CHAIN_CANCEL: 'chainCancel',
     REPLAY_OPEN: 'replayOpen',
     REPLAY_POSITION: 'replayPosition',
     REPLAY_SCORE: 'replayScore',

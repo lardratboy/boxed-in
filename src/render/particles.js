@@ -131,10 +131,11 @@ export class ParticlePool {
 }
 
 /**
- * Burst particles from every cube that pops (turn event CUBE_POP).
+ * Burst particles from every cube that pops (turn event CUBE_POP), in the color its cubes are
+ * drawn in (the cube renderer's, so they match after the Colors panel applies a change).
  * @param {import('../game/events.js').Emitter} events @param {ParticlePool} particles
- * @param {(colorKey: string) => number} colorOf  hex color of a cube color
+ * @param {{ colorOf: (colorKey: string) => number }} palette  the cube renderer
  */
-export function connectParticles(events, particles, colorOf) {
-    events.on(EVENTS.CUBE_POP, ({ cube }) => particles.explode(cube.position, colorOf(cube.colorKey)));
+export function connectParticles(events, particles, palette) {
+    events.on(EVENTS.CUBE_POP, ({ cube }) => particles.explode(cube.position, palette.colorOf(cube.colorKey)));
 }

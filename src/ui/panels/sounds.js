@@ -1,37 +1,32 @@
 /**
  * The Sounds panel: preview and toggle each sound, or all at once. The original
- * handlers, moved verbatim.
+ * handlers, moved; rows are built with createElement (2.3).
  *
  * @typedef {import('./context.js').UiContext} UiContext
  */
 import { SOUND_DEFS } from '../../audio/sound-defs.js';
-import { setupButton, showOverlay, hideOverlay } from '../dom.js';
+import { el, setupButton, showOverlay, hideOverlay } from '../dom.js';
 
 /** @param {UiContext} ctx */
 export function setupSoundsPanel({ state, sound: soundManager, settings }) {
     function populateSoundsPanel() {
         const list = document.getElementById('sounds-list');
-        list.innerHTML = '';
+        list.replaceChildren();
         SOUND_DEFS.forEach(s => {
             const on = soundManager.toggles[s.key] !== false;
-            const row = document.createElement('div');
-            row.className = 'sound-row';
-            row.innerHTML = `
-            <span class="sound-name">${s.label}</span>
-            <button class="sound-preview" data-sound="${s.key}" title="Preview">▶</button>
-            <button class="sound-toggle ${on ? '' : 'off'}" data-sound="${s.key}">${on ? 'On' : 'Off'}</button>
-        `;
+            const previewBtn = el('button', { className: 'sound-preview', text: '▶', attrs: { 'data-sound': s.key, title: 'Preview' } });
+            const toggleBtn = el('button', { className: on ? 'sound-toggle' : 'sound-toggle off', text: on ? 'On' : 'Off', attrs: { 'data-sound': s.key } });
+            const row = el('div', { className: 'sound-row' }, [el('span', { className: 'sound-name', text: s.label }), previewBtn, toggleBtn]);
             // Preview button
-            row.querySelector('.sound-preview').addEventListener('click', (e) => {
+            previewBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 soundManager.preview(s.key);
             });
-            row.querySelector('.sound-preview').addEventListener('touchend', (e) => {
+            previewBtn.addEventListener('touchend', (e) => {
                 e.preventDefault(); e.stopPropagation();
                 soundManager.preview(s.key);
             });
             // Toggle button
-            const toggleBtn = row.querySelector('.sound-toggle');
             const toggleHandler = (e) => {
                 e.stopPropagation();
                 const newState = !soundManager.toggles[s.key];

@@ -1,11 +1,11 @@
 /**
  * The Collection panel: every shape (undiscovered ones hidden) with its count and date,
  * in one of three sort orders, plus the lifetime stats. The panel half of the original
- * GoalsManager, moved verbatim.
+ * GoalsManager, moved; rows are built with createElement (2.3).
  *
  * @typedef {import('./context.js').UiContext} UiContext
  */
-import { setupButton } from '../dom.js';
+import { el, setupButton } from '../dom.js';
 
 /**
  * @param {import('../../persistence/progress.js').Progress} progress
@@ -16,31 +16,32 @@ export function renderCollection(progress, sortBy = 'count') {
     const stats = document.getElementById('goals-stats');
     const goals = progress.getSortedGoals(sortBy);
 
-    list.innerHTML = goals.map(g => {
+    list.replaceChildren(...goals.map(g => {
         const discovered = g.count > 0;
         const dateStr = g.firstDate ? new Date(g.firstDate).toLocaleDateString() : 'Not yet';
-        return `<div class="goal-item">
-                <span class="goal-icon">${discovered ? g.icon : '❓'}</span>
-                <div class="goal-info">
-                    <div class="goal-name ${discovered ? '' : 'undiscovered'}">${discovered ? g.name : '???'}</div>
-                    <div class="goal-detail">${discovered ? dateStr : 'Keep matching!'}</div>
-                </div>
-                <span class="goal-count ${g.count === 0 ? 'zero' : ''}">${g.count}</span>
-            </div>`;
-    }).join('');
+        return el('div', { className: 'goal-item' }, [
+            el('span', { className: 'goal-icon', text: discovered ? g.icon : '❓' }),
+            el('div', { className: 'goal-info' }, [
+                el('div', { className: discovered ? 'goal-name' : 'goal-name undiscovered', text: discovered ? g.name : '???' }),
+                el('div', { className: 'goal-detail', text: discovered ? dateStr : 'Keep matching!' }),
+            ]),
+            el('span', { className: g.count === 0 ? 'goal-count zero' : 'goal-count', text: g.count }),
+        ]);
+    }));
 
     const s = progress.data.stats;
-    stats.innerHTML = `
-            <div class="stat-item">Lifetime Score: <span>${(s.lifetimeScore || 0).toLocaleString()}</span></div>
-            <div class="stat-item">Cubes Cleared: <span>${s.totalCubesCleared.toLocaleString()}</span></div>
-            <div class="stat-item">Total Matches: <span>${s.totalMatches.toLocaleString()}</span></div>
-            <div class="stat-item">Best Combo: <span>${s.maxCombo}×</span></div>
-            <div class="stat-item">BOXED IN: <span>${s.boxedInBonuses}</span></div>
-            <div class="stat-item">Triple Threats: <span>${s.tripleThreats || 0}</span></div>
-            <div class="stat-item">Smart Moves: <span>${s.smartMoves || 0}</span></div>
-            <div class="stat-item">Line Clears: <span>${s.lineClears || 0}</span></div>
-            <div class="stat-item">Panel Clears: <span>${s.panelClears || 0}</span></div>
-        `;
+    const stat = (label, value) => el('div', { className: 'stat-item' }, [`${label}: `, el('span', { text: value })]);
+    stats.replaceChildren(
+        stat('Lifetime Score', (s.lifetimeScore || 0).toLocaleString()),
+        stat('Cubes Cleared', s.totalCubesCleared.toLocaleString()),
+        stat('Total Matches', s.totalMatches.toLocaleString()),
+        stat('Best Combo', `${s.maxCombo}×`),
+        stat('BOXED IN', s.boxedInBonuses),
+        stat('Triple Threats', s.tripleThreats || 0),
+        stat('Smart Moves', s.smartMoves || 0),
+        stat('Line Clears', s.lineClears || 0),
+        stat('Panel Clears', s.panelClears || 0),
+    );
 }
 
 /**

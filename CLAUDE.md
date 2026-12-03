@@ -149,6 +149,7 @@ Commands (run `npx playwright install chromium` once per machine):
   the debug bar, replay keys) and requires the DOM, localStorage, game state, popups, toasts and sound notes of the recording.
   `replay-parity.spec.js` (about 40 s) exports a replay, imports `replay-0.9.json` with a real file chooser, and drives the whole
   replay bar over it, comparing every step and export with the recording.
+  `backlog-fixes.spec.js` (game only) checks the 2.3 fixes that only show in the page.
   The two tours compare with `tests/fixtures/golden/<name>.json` (`tests/e2e/golden.js`). `REFERENCE=original` plays the
   same tour on the original instead, and `UPDATE_GOLDEN=1` re-records from the game.
 - `npm run fixtures:capture`: re-capture `tests/fixtures/golden/seed-*.json` from the game (about 3 min), only for a deliberate

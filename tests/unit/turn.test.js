@@ -7,6 +7,8 @@ import { mulberry32 } from '../../src/core/rng.js';
 import { Emitter, EVENTS } from '../../src/game/events.js';
 import { GameState } from '../../src/game/game-state.js';
 import { Turn } from '../../src/game/turn.js';
+import { Replay } from '../../src/game/replay.js';
+import { startNewGame } from '../../src/game/new-game.js';
 import { DEFAULT_COLOR_MAP } from '../../src/persistence/colors.js';
 import { Progress } from '../../src/persistence/progress.js';
 import { trackProgress } from '../../src/persistence/track-progress.js';
@@ -277,6 +279,83 @@ describe('Turn', () => {
     expect(log[0]).toBe(EVENTS.SWAP);
     expect(log.at(-1)).toBe(EVENTS.CHAIN_END);
     expect(log.filter((e) => e === EVENTS.ROUND)).toHaveLength(state.comboLevel);
+  });
+
+  /** A legal swap that makes a match (so a chain of rounds follows). */
+  function matchingSwap(board) {
+    const live = board.cubes.filter((c) => c.matchPhase === 0);
+    for (const a of live) for (const b of live) {
+      if (a === b || !canSwapVonNeumann(a, b)) continue;
+      board.swap(a, b);
+      const found = board.findMatches().length > 0;
+      board.swap(a, b);
+      if (found) return [a, b];
+    }
+    throw new Error('no matching swap');
+  }
+  const cubesView = (board) => board.cubes.map((c) => [ref(c), c.matchPhase, c.isDying, v3(c.targetPos)]);
+
+  it('cancel abandons the chain at any point: its timers do nothing, and no chain score follows', () => {
+    // How many timers the whole turn takes, from an uncancelled run.
+    const full = game();
+    full.turn.trySwap(...matchingSwap(full.board));
+    let timers = 0;
+    while (full.clock.step()) timers++;
+    expect(timers).toBeGreaterThan(5);
+    for (let at = 0; at < timers; at++) {
+      const { board, state, turn, clock, log } = game();
+      turn.trySwap(...matchingSwap(board));
+      for (let t = 0; t < at; t++) clock.step();
+      if (!state.isProcessing) break; // the chain already ended
+      const payloads = [];
+      turn.events.on(EVENTS.CHAIN_CANCEL, (p) => payloads.push(p));
+      const comboLevel = state.comboLevel, score = state.score, cubes = cubesView(board);
+      log.length = 0;
+      expect(turn.cancel(), `cancel after ${at} timers`).toBe(true);
+      clock.runAll();
+      expect(log, `after ${at} timers`).toEqual([EVENTS.CHAIN_CANCEL]);
+      expect(payloads[0]).toMatchObject({ comboLevel, score, interacted: false, replaying: false });
+      expect(cubesView(board)).toEqual(cubes);
+      expect([state.isProcessing, state.comboLevel, state.comboCubesTotal, state.score]).toEqual([false, 0, 0, score]);
+    }
+  });
+
+  it('cancel with no turn under way emits nothing, but still stops the load-time check', () => {
+    const { turn, clock, log } = game();
+    turn.resolveAtLoad();
+    expect(turn.cancel()).toBe(false);
+    clock.runAll();
+    expect(log).toEqual([]);
+  });
+
+  it('a new game during a chain deals a fresh board that no timer of the old turn touches', () => {
+    const { board, state, events, turn, clock, log } = game();
+    const replay = new Replay({ board, state, events, swap: () => {}, schedule: clock.schedule });
+    replay.connect();
+    state.hasUserInteracted = true;
+    replay.startLog(1, {});
+    turn.trySwap(...matchingSwap(board));
+    clock.step(); clock.step();
+    expect(state.isProcessing).toBe(true);
+    startNewGame({ board, replay, turn, rules: { colorCount: 6, minMatchSize: 3, swapMode: 'neumann' }, now: () => 42 });
+    const dealt = cubesView(board);
+    log.length = 0;
+    clock.runAll();
+    expect(cubesView(board)).toEqual(dealt);
+    expect(log).toEqual([]);
+    expect(state.isProcessing).toBe(false);
+    expect([replay.log.seed, replay.log.moves.length, replay.log.snapshots.length]).toEqual([42, 0, 1]);
+  });
+
+  it('progress keeps the score of a cancelled live chain (its bonuses), but not of a replayed one', () => {
+    const events = new Emitter();
+    const progress = new Progress(memoryStorage());
+    trackProgress(events, progress);
+    events.emit(EVENTS.CHAIN_CANCEL, { score: 900, interacted: true, replaying: true });
+    expect(progress.data.stats.lifetimeScore).toBe(0);
+    events.emit(EVENTS.CHAIN_CANCEL, { score: 900, interacted: true, replaying: false });
+    expect(progress.data.stats.lifetimeScore).toBe(900);
+    expect(JSON.parse(progress.storage.getItem('boxedIn_goals')).stats.lifetimeScore).toBe(900);
   });
 
   it('checks for matches once after load, unless a turn has started', () => {

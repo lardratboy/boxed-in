@@ -247,6 +247,8 @@ export function connectHud(events, hud) {
     });
     events.on(EVENTS.SCORE, ({ score }) => hud.animateScore(score));
     events.on(EVENTS.CHAIN_END, (e) => hud.endChain(e));
+    // An abandoned chain leaves no combo, teaser or counter behind (clearForSwap resets all three).
+    events.on(EVENTS.CHAIN_CANCEL, () => hud.clearForSwap());
     connectReplayScore(events, hud);
 }
 

@@ -1,8 +1,10 @@
 /**
  * The "New! <shape> discovered" toast. Discoveries queue and show one at a time, each
  * with the Goal Discovered jingle. The toast half of the original GoalsManager, moved
- * verbatim. Its timings are real time (not scaled by gameSpeed), as in the original.
+ * (its text is built with createElement since 2.3). Its timings are real time (not scaled
+ * by gameSpeed), as in the original.
  */
+import { el } from './dom.js';
 
 const TOAST_SHOW_MS = 2500;
 const TOAST_GAP_MS = 300;
@@ -33,7 +35,7 @@ export class ShapeToast {
 
         const toast = document.getElementById('goal-toast');
         toast.querySelector('.toast-icon').textContent = shape.icon;
-        toast.querySelector('.toast-text').innerHTML = `<strong>New!</strong> ${shape.name} discovered`;
+        toast.querySelector('.toast-text').replaceChildren(el('strong', { text: 'New!' }), ` ${shape.name} discovered`);
         this.sound.goalDiscovered();
         toast.classList.add('visible');
 

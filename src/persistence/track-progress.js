@@ -37,4 +37,11 @@ export function trackProgress(events, progress) {
             progress.save();
         }
     });
+
+    // A live chain cancelled by a new game keeps the bonuses it scored: save the score.
+    events.on(EVENTS.CHAIN_CANCEL, (e) => {
+        if (!live(e) || e.score === progress.data.stats.lifetimeScore) return;
+        progress.data.stats.lifetimeScore = e.score;
+        progress.save();
+    });
 }
