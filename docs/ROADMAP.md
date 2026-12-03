@@ -492,3 +492,7 @@ Ideas for after 1.0:
     group that crosses edges is unfolded flat, and a group that wraps the corner is a family of its own.
   - Two Backlog bugs (u-shape and U-shape, and matches missing from the stats) move into 2.4, because both are about
     classifying shapes.
+- 2026-12-02 (2.2, after 2.4 was planned): At the user's request, the published game no longer loads the counter.dev analytics.
+  Most of its traffic was the user's own. The Vite plugin that added it, and the deploy job's `ANALYTICS=1`, are removed.
+  The frozen prototypes in `original/` still load the script, which is why the e2e tests keep blocking `cdn.counter.dev`. They
+  are not published.
