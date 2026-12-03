@@ -156,8 +156,10 @@ Commands (run `npx playwright install chromium` once per machine):
   gameplay change. `-- --check` re-captures and compares instead of writing; `-- --target original` captures from the original.
 - `npm run build`: production bundle in `dist/`, for the base path `/boxed-in/`. `npm run preview` serves it there.
   `ANALYTICS=1` adds the counter.dev script (only the deploy job sets it).
-- Deploy: `.github/workflows/ci.yml` builds and unit-tests every PR and every push to `main`, and publishes `main` to
-  https://lardratboy.github.io/boxed-in/ when they pass. A PR's CI run must be green before it is merged.
+- Deploy: `.github/workflows/ci.yml` builds and unit-tests every PR. Once a day (10:00 UTC) it publishes `main` to
+  https://lardratboy.github.io/boxed-in/, only if `main` has changed since the last successful deploy and its tests pass.
+  A merge is therefore live by the next day. To publish sooner: `gh workflow run ci.yml` (same check), or add
+  `-f force=true` to deploy regardless. A PR's CI run must be green before it is merged.
 - `open original/boxed-in.html`: run the prototype without a server (it loads three.js from a CDN)
 
 ## Conventions

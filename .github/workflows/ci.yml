@@ -1,19 +1,58 @@
-# Build and unit-test every pull request and every push to main; publish main to GitHub Pages.
+# Build and unit-test every pull request. Publish main to GitHub Pages once a day, and only if main
+# has changed since the last successful deploy (it is tested first). Run it by hand from the Actions
+# tab or with `gh workflow run ci.yml` (add `-f force=true` to deploy even if nothing changed).
 # The Playwright e2e suite stays a local check (docs/ROADMAP.md, decision log for 2.1): its pixel
 # comparisons depend on the machine.
 name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  schedule:
+    - cron: '0 10 * * *' # daily at 10:00 UTC (3 am Pacific); GitHub may start it late
   workflow_dispatch:
+    inputs:
+      force:
+        description: Deploy even if main has not changed since the last deploy
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  changed:
+    # Decides whether this run deploys: main, and a commit the site does not show yet.
+    runs-on: ubuntu-latest
+    permissions:
+      deployments: read
+    outputs:
+      deploy: ${{ steps.check.outputs.deploy }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [ "$EVENT" = pull_request ] || [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # The commit of the newest deployment whose latest status is success.
+          deployed=""
+          while read -r id sha; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses?per_page=1" --jq '.[0].state')
+            if [ "$state" = success ]; then deployed=$sha; break; fi
+          done < <(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=30" --jq '.[] | "\(.id) \(.sha)"')
+          if [ "$FORCE" = true ]; then deploy=true; why="forced"
+          elif [ "$deployed" != "$GITHUB_SHA" ]; then deploy=true; why="main is at ${GITHUB_SHA::7}, the site shows ${deployed::7}"
+          else deploy=false; why="the site already shows ${GITHUB_SHA::7}"
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+          echo "Deploy: $deploy ($why)" | tee -a "$GITHUB_STEP_SUMMARY"
+
   test:
+    needs: changed
+    if: github.event_name == 'pull_request' || needs.changed.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,8 +66,8 @@ jobs:
 
   deploy:
     # Only main is published, and only after the tests pass.
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: test
+    needs: [changed, test]
+    if: needs.changed.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write

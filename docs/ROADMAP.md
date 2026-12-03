@@ -442,3 +442,10 @@ Ideas for after 1.0:
 - 2026-12-02 (2.3): The smoke UI tour on the **original** page can still fail under load, because the original keeps the
   replay bug fixed here (a pending replay swap that survives leaving replay). It failed once in 2.3's full e2e run (92 of 93 passed)
   and passed 40 of 40 times alone. Our page no longer has the bug.
+- 2026-12-02 (2.2, after 2.3): At the user's request, the site is published once a day instead of on every push to `main`.
+  - A scheduled run (10:00 UTC, about 3 am Pacific) deploys only if `main` differs from the commit of the last successful
+    Pages deployment (read from the deployments API), and only after the unit tests pass.
+  - Pushes to `main` no longer run CI: every change reaches `main` through a PR whose CI was green.
+  - A run by hand (`gh workflow run ci.yml`) makes the same check; `-f force=true` deploys regardless.
+  - Note: GitHub turns off scheduled workflows in a public repo after 60 days with no activity in the repo. If the site stops
+    updating after a quiet spell, re-enable the workflow in the Actions tab.
