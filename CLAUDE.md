@@ -10,6 +10,8 @@ edge, and chain reactions build combos.
 - `original/boxed-in.html`: the prototype (build 0.9). It is one 4,000-line file that loads three.js r128 from a CDN.
   **It is frozen.** Never edit it. Since step 2.1 the tests check the game against recordings of the game itself
   (`tests/fixtures/golden/`); the original stays available as a reference (`REFERENCE=original`, `--target original`).
+- `original/shapecollector.html`: a second prototype by the user, a flat 8×8 shape collector. It is the reference for
+  step 2.4's open-ended Collection: shape families, color and orientation bits. It is frozen too, and no build or test uses it.
 - `index.html` + `src/`: the game, split into modules in Phase 1 (tag `v0.9.0-modular`). `src/main.js` is the entry point and
   wires everything together; `src/styles/index.css` imports the CSS in cascade order.
 - `docs/ROADMAP.md`: the work queue. It holds the phases, numbered steps with checkboxes, a backlog of bugs and ideas, and the decision log.
@@ -132,7 +134,7 @@ World position = `grid * 1.1 + 0.5`. Each wall sits at `-0.6` on its fixed axis.
 ## Stack and commands
 
 - Vanilla JS with ES modules, built with Vite. Public functions carry JSDoc types. There is no TypeScript for now.
-- three.js is **pinned to 0.128.0** (the same version as the prototype's CDN r128) until roadmap step 2.9 upgrades it.
+- three.js is **pinned to 0.128.0** (the same version as the prototype's CDN r128) until roadmap step 2.10 upgrades it.
 - Vitest runs the unit tests and Playwright runs the parity and smoke tests.
 
 Commands (run `npx playwright install chromium` once per machine):
