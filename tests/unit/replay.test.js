@@ -145,7 +145,7 @@ function ourSide(cfg) {
     board, state, events, swap: (a, b) => turn.trySwap(a, b), schedule: clock.schedule,
     save: (l) => saveReplayLog(l, storage),
   });
-  // The HUD subscribes before the replay (as in legacy.js); its only effect the original's turn
+  // The HUD subscribes before the replay (as in main.js); its only effect the original's turn
   // flow shares here is the timer that clears the combo multiplier after a chain without combo.
   events.on(EVENTS.CHAIN_END, ({ comboLevel }) => {
     if (comboLevel <= 1) clock.schedule(() => {}, 750 * state.gameSpeed);

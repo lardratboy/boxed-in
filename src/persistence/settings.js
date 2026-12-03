@@ -65,3 +65,38 @@ export class SettingsManager {
         this.save();
     }
 }
+
+/**
+ * The Effects settings as one live object (the original flairSettings): the render and UI
+ * modules read it every time, and the Effects panel changes it and saves each change.
+ * @param {SettingsManager} settings
+ * @returns {import('../ui/panels/context.js').Effects}
+ */
+export function loadEffects(settings) {
+    return {
+        enabled: settings.get('flairEnabled'),
+        spinningCubes: settings.get('flairSpinningCubes'),
+        particleDensity: settings.get('flairParticleDensity'),
+        gameSpeed: settings.get('flairGameSpeed'),
+        textPopups: settings.get('flairTextPopups'),
+        starfield: settings.get('flairStarfield'),
+        matchFlash: settings.get('flairMatchFlash')
+    };
+}
+
+/**
+ * The game rules and symbols as one live object: the board, the turn and the renderer read
+ * it, and the Settings panel changes it. The colors in play are the first colorCount colors.
+ * @param {SettingsManager} settings @param {string[]} allColorKeys
+ * @returns {import('../ui/panels/context.js').GameSettings}
+ */
+export function loadGameSettings(settings, allColorKeys) {
+    const colorCount = settings.get('colorCount');
+    return {
+        colorCount,
+        activeColorKeys: allColorKeys.slice(0, colorCount),
+        usingNumbers: settings.get('usingNumbers'),
+        swapMode: settings.get('swapMode'),
+        minMatchSize: settings.get('minMatchSize'),
+    };
+}

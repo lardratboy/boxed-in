@@ -60,7 +60,7 @@ const BONUS_TEXT = {
 
 /**
  * Ours: the real Turn, sounds (audio/game-sounds.js, on a logging synth) and progress
- * tracking, plus listeners that do what the DOM handlers in src/legacy.js do, logging.
+ * tracking, plus listeners that do what the HUD, popup and replay modules do, logging.
  */
 function ourGame({ board, swapMode, clock, log, progress }) {
   const events = new Emitter();
@@ -88,7 +88,7 @@ function ourGame({ board, swapMode, clock, log, progress }) {
     log('hud', 'fade');
     if (interacted && !replaying) { log('replay', 'recordSnapshot', state.score); log('replay', 'saveMoveLog'); }
     if (comboLevel > 1) log('hud', 'resetCombo', hitRecord ? 2500 : nearRecord ? 1500 : 750, newRecord);
-    else clock.schedule(() => {}, 750 * state.gameSpeed); // legacy clears the multiplier on a timer
+    else clock.schedule(() => {}, 750 * state.gameSpeed); // the HUD clears the multiplier on a timer
     if (replaying) log('replay', 'chainComplete');
   });
   trackProgress(events, progress);

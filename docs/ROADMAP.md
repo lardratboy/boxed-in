@@ -35,7 +35,7 @@ until `legacy.js` is gone.
 - [x] **1.9 `render/`**: scene, lights, camera fit, cube renderer, particles, starfield and per-frame cube animation.
 - [x] **1.10 `ui/`**: HUD, bonus popups, toast, input and raycasting, keyboard, debug bar and every panel.
 - [x] **1.11 Replay**: `game/replay.js` and `ui/replay-bar.js`. An exported replay from the original must still import.
-- [ ] **1.12 Remove `legacy.js`.** After this, `main.js` only wires modules together. Pass full parity, run the playtest checklist below, and tag
+- [x] **1.12 Remove `legacy.js`.** After this, `main.js` only wires modules together. Pass full parity, run the playtest checklist below, and tag
       `v0.9.0-modular`.
 
 ### Playtest checklist (use it at 1.2, 1.10 and 1.12, and for any UI change)
@@ -318,3 +318,16 @@ Candidate work:
   - Five planted bugs were all caught: the window trimmed to 24 moves, the fork keeping the RNG state, the slider not moving, a
     replayed score shown but not adopted, and an import that skips leaving the replay it replaces.
   - Both tests fix `Date.now`, which names the export file.
+- 2026-12-02 (1.12): `src/legacy.js` is gone. `src/main.js` (about 140 lines) only creates the instances and wires them together.
+  The last pieces of logic moved to modules:
+  - `persistence/settings.js`: `loadEffects` and `loadGameSettings` build the live effects and rules objects.
+  - `game/new-game.js`: `startNewGame`, the original `initBoard`.
+  - `render/loop.js`: the frame loop. `render/scene.js`: `keepCameraFitted` (startup fit and resize).
+  - `dev/test-hook.js`: the hook, installed only when `import.meta.env.DEV` is true. The production bundle has no `__boxedIn`.
+
+  Construction and subscription order are the original's. The one dropped line is the original's unused `Date.now()` at load (the
+  seed is taken again in `initBoard`), and `Date.now` has no side effects. In `main.js` the managers lost their old names:
+  `soundManager` → `sound`, `goalsManager` → `progress`, `settingsManager` → `settings`, `colorManager` → `colors`,
+  `flairSettings` → `effects`, `gameSettings` → `rules`.
+- 2026-12-02 (1.12): `game/replay.js` is 330 lines, a little over the module size guideline. It is the original's replay code moved
+  verbatim, and splitting it now would only move code that has just been proven equal. Reconsider when Phase 2 fixes its Backlog bugs.
