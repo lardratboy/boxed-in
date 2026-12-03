@@ -20,7 +20,9 @@ export function el(tag, { className, text, attrs = {} } = {}, children = []) {
 }
 
 /** Overlays that, while open, stop clicks from reaching the board. */
-const BLOCKING_OVERLAYS = ['settings-overlay', 'goals-overlay', 'colors-overlay', 'effects-overlay', 'sounds-overlay', 'reset-confirm'];
+const BLOCKING_OVERLAYS = [
+    'settings-overlay', 'goals-overlay', 'colors-overlay', 'effects-overlay', 'sounds-overlay', 'reset-confirm', 'help-overlay',
+];
 
 /** Whether any panel or dialog is open. */
 export function isOverlayOpen() {

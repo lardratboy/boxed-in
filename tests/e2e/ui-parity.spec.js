@@ -72,7 +72,7 @@ async function tour(page, url) {
     window.__advanceClock = (ms) => { now += ms; };
     Date.now = () => now;
     localStorage.clear();
-    localStorage.setItem('boxedIn_settings', JSON.stringify({ ...settings, soundEnabled: true }));
+    localStorage.setItem('boxedIn_settings', JSON.stringify({ ...settings, soundEnabled: true, howToPlaySeen: true }));
     let s = 777; // mulberry32
     Math.random = () => {
       s |= 0; s = (s + 0x6D2B79F5) | 0;

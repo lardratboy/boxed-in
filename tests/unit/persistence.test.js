@@ -49,30 +49,43 @@ describe('storage keys', () => {
   });
 });
 
+/** Settings added since 0.9, with their defaults. The original knows nothing of them. */
+const SETTINGS_ADDED = { howToPlaySeen: false };
+const without09 = (data) => Object.fromEntries(Object.entries(data).filter(([k]) => !(k in SETTINGS_ADDED)));
+
 describe('SettingsManager loads what the original loads', () => {
   const cases = {
     'nothing saved': undefined,
-    'a full save': JSON.stringify({ ...Ours.Settings(memoryStorage()).data, swapMode: 'free', minMatchSize: 3, sndSwap: false }),
+    'a full save': JSON.stringify({ ...without09(Ours.Settings(memoryStorage()).data), swapMode: 'free', minMatchSize: 3, sndSwap: false }),
     'an older save missing newer keys': JSON.stringify({ soundEnabled: false, usingNumbers: true, swapMode: 'neumann', minMatchSize: 5, colorCount: 8 }),
     'unknown extra keys': JSON.stringify({ futureThing: 1, colorCount: 7 }),
     'corrupt JSON': '{"soundEnabled": tru',
     'JSON null': 'null',
   };
-  it.each(Object.entries(cases))('%s', (_, saved) => {
+  it.each(Object.entries(cases))('%s (and settings added since 0.9 load their defaults)', (_, saved) => {
     const k = STORAGE_KEYS.settings;
-    expect(Ours.Settings(store(k, saved)).data).toEqual(Original.Settings(store(k, saved)).data);
+    const ours = Ours.Settings(store(k, saved)).data;
+    expect(without09(ours)).toEqual(Original.Settings(store(k, saved)).data);
+    expect(ours).toMatchObject(SETTINGS_ADDED);
   });
 
   it('writes what the original reads, and the other way round', () => {
     const a = memoryStorage();
     const ours = Ours.Settings(a);
     ours.set('colorCount', 8); ours.set('flairStarfield', false);
-    expect(Original.Settings(a).data).toEqual(ours.data);
+    expect(Original.Settings(a).data).toEqual(ours.data); // the original keeps keys it does not know
     const b = memoryStorage();
     const theirs = Original.Settings(b);
     theirs.set('swapMode', 'free'); theirs.set('sndCombo', false);
-    expect(Ours.Settings(b).data).toEqual(theirs.data);
+    expect(Ours.Settings(b).data).toEqual({ ...theirs.data, ...SETTINGS_ADDED });
     expect(b.getItem(STORAGE_KEYS.settings)).toBe(JSON.stringify(theirs.data));
+  });
+
+  it('keeps howToPlaySeen once it is set (2.6)', () => {
+    const a = memoryStorage();
+    Ours.Settings(a).set('howToPlaySeen', true);
+    expect(Ours.Settings(a).get('howToPlaySeen')).toBe(true);
+    expect(Original.Settings(a).data.howToPlaySeen).toBe(true);
   });
 });
 

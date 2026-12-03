@@ -109,6 +109,14 @@ for (const [name, url] of Object.entries(PAGES)) {
       await click('#reset-confirm-btn');
       if (name === 'game') await expect(page.locator('#goals-list .goals-empty')).toHaveCount(1);
       await click('#goals-close');
+      // How to Play (2.6, game only).
+      if (name === 'game') {
+        await click('#settings-help-btn');
+        await expect(page.locator('#help-overlay')).toHaveClass(/visible/);
+        await expect(page.locator('#help-body .help-section')).toHaveCount(6);
+        await click('#help-close');
+        await expect(page.locator('#help-overlay')).not.toHaveClass(/visible/);
+      }
       await click('#menu-button');
 
       // Game speed 0 was reset by the Effects reset above; restore it, then play two moves.

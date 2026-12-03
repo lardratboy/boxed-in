@@ -99,9 +99,11 @@ src/
   ui/                      hud.js, bonus.js, toast.js, input.js, keyboard.js, debug.js, dom.js,
                            shape-drawing.js and collection-cards.js (the Collection's family cards),
                            replay-bar.js (also the export download and import file picker),
-                           panels/{settings,effects,sounds,colors,collection,reset}.js
+                           how-to-play.js (the how-to-play screen's text, as data, from the rules in play),
+                           panels/{settings,effects,sounds,colors,collection,reset,how-to-play}.js
                            (panels/context.js types the context every panel setup takes)
-  styles/                  CSS split by UI area, in the original's order so the cascade is unchanged
+  styles/                  CSS split by UI area, in the original's order so the cascade is unchanged (help.css,
+                           added in 2.6, comes last and selects only its own elements)
   dev/test-hook.js         window.__boxedIn for the e2e tests (dev builds only)
 tests/
   unit/                    Vitest tests: core/, plus differential tests of game/, persistence/, audio/,
@@ -166,6 +168,10 @@ Commands (run `npx playwright install chromium` once per machine):
   file chooser, and drives the whole replay bar over it, comparing every step and export with the recording.
   `backlog-fixes.spec.js` (game only) checks the 2.3 fixes that only show in the page, and `collection.spec.js` (game
   only) the 2.4 Collection: lazy cards, its controls, a 0.9 save's families, saving on pagehide, reset.
+  `how-to-play.spec.js` (game only) checks the 2.6 how-to-play screen with real mouse, touch and keys: it opens on a first
+  visit and for a 0.9 save, keeps clicks off the board, closes every way without a click reaching the board, and follows
+  the rules in play. The screen opens at load until `howToPlaySeen` is set, so every other test that writes
+  `boxedIn_settings` sets it (`HELP_SEEN` in `tests/e2e/driver.js`; `prepareGame` does it).
   The two tours and saved-data's Collection compare with `tests/fixtures/golden/<name>.json` (`tests/e2e/golden.js`). `REFERENCE=original` plays the
   same tour on the original instead, and `UPDATE_GOLDEN=1` re-records from the game.
 - `npm run fixtures:capture`: re-capture `tests/fixtures/golden/seed-*.json` from the game (about 3 min), only for a deliberate

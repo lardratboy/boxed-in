@@ -12,3 +12,4 @@
 @import './sounds.css';
 @import './replay.css';
 @import './debug.css';
+@import './help.css'; /* 2.6; its rules only select its own elements */
