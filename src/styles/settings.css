@@ -140,29 +140,6 @@
     box-shadow: 0 0 15px rgba(255, 0, 222, 0.3);
 }
 
-/* Export and Import, side by side under Replay Mode (reachable without entering replay) */
-#settings-replay-files {
-    display: flex;
-    gap: 10px;
-    margin-top: 10px;
-}
-#settings-replay-files .settings-button {
-    flex: 1;
-    background: rgba(255, 0, 222, 0.06);
-    border: 1px solid #aa0094;
-    color: #ff88ee;
-    padding: 10px 8px;
-    font-size: 0.85rem;
-}
-#settings-replay-files .settings-button:hover:not(:disabled) {
-    background: rgba(255, 0, 222, 0.2);
-    box-shadow: 0 0 15px rgba(255, 0, 222, 0.3);
-}
-#settings-replay-files .settings-button:disabled {
-    opacity: 0.35;
-    cursor: default;
-}
-
 #settings-colors-btn {
     background: rgba(0, 221, 255, 0.15);
     border: 1px solid #00aacc;

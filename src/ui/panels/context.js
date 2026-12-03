@@ -23,9 +23,6 @@
  *   hud: import('../hud.js').Hud,
  *   resetBoard: () => void,
  *   enterReplayMode: () => void,
- *   canExportReplay: () => boolean,
- *   exportReplay: () => void,
- *   importReplay: () => void,
  * }} UiContext
  */
 export {};

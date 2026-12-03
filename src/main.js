@@ -27,7 +27,7 @@ import { BonusPopups, connectBonuses } from './ui/bonus.js';
 import { ShapeToast } from './ui/toast.js';
 import { Picker, connectInput } from './ui/input.js';
 import { connectKeyboard } from './ui/keyboard.js';
-import { connectReplayBar, exportReplay, importReplay } from './ui/replay-bar.js';
+import { connectReplayBar } from './ui/replay-bar.js';
 import { DebugBar } from './ui/debug.js';
 import { setupSettingsPanel } from './ui/panels/settings.js';
 import { setupCollectionPanel } from './ui/panels/collection.js';
@@ -114,9 +114,6 @@ connectInput({
 const ui = {
     state, sound, settings, colors, progress, effects, gameSettings: rules, allColorKeys, cubeRenderer, starfield, hud,
     resetBoard: newGame, enterReplayMode: () => replay.enter(),
-    canExportReplay: () => replay.canExport(),
-    exportReplay: () => exportReplay(replay),
-    importReplay: () => importReplay(replay),
 };
 setupSettingsPanel(ui);
 const collection = setupCollectionPanel(ui);

@@ -1,14 +1,12 @@
-import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { useOfflineAssets } from './driver.js';
 
 /**
  * Backlog bugs fixed in step 2.3 that only show in the page itself (the unit tests cover the
- * rest): saved data is never parsed as HTML, Import and Export are in the menu, and changing the
- * color count while a chain resolves leaves nothing of the old chain behind. The game only: the
+ * rest): saved data is never parsed as HTML, and changing the color count while a chain resolves
+ * leaves nothing of the old chain behind. (The menu's Import and Export were removed again after 2.3.) The game only: the
  * original has these bugs.
  */
-const REPLAY_09 = readFileSync(new URL('../fixtures/golden/replay-0.9.json', import.meta.url), 'utf8');
 const SEED = 1000;
 const click = (page, sel) => page.locator(sel).dispatchEvent('click');
 
@@ -62,33 +60,6 @@ test('saved colors and stats are shown as text, never parsed as HTML', async ({ 
   await expect(page.locator('#goals-stats .stat-item', { hasText: 'BOXED IN' }).locator('span')).toHaveText(markup);
   expect(await page.locator('#goals-overlay img, #colors-overlay img').count()).toBe(0);
   expect(await page.evaluate(() => window.__pwned)).toBeUndefined();
-  expect(errors).toEqual([]);
-});
-
-test('Import and Export are in the menu, with no move needed to import', async ({ page }) => {
-  const errors = await open(page);
-  // A fresh game has nothing to export, but can import.
-  await click(page, '#menu-button');
-  await expect(page.locator('#settings-replay-export')).toBeDisabled();
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), click(page, '#settings-replay-import')]);
-  await expect(page.locator('#settings-overlay')).not.toHaveClass(/visible/);
-  await chooser.setFiles({ name: 'replay-0.9.json', mimeType: 'application/json', buffer: Buffer.from(REPLAY_09) });
-  const moves = JSON.parse(REPLAY_09).moves.length;
-  await expect(page.locator('#replay-bar')).toHaveClass(/active/);
-  await expect(page.locator('#replay-label')).toHaveText(`Move 0 / ${moves}`);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#replay-bar')).not.toHaveClass(/active/);
-
-  // After a move, Export downloads the live log, without entering replay.
-  await playMatchingMove(page);
-  await click(page, '#menu-button');
-  await expect(page.locator('#settings-replay-export')).toBeEnabled();
-  const [download] = await Promise.all([page.waitForEvent('download'), click(page, '#settings-replay-export')]);
-  const exported = JSON.parse(readFileSync(await download.path(), 'utf8'));
-  expect(Object.keys(exported)).toEqual(['seed', 'settings', 'moves', 'snapshots', 'scores', 'rngStates', 'maxWindow']);
-  expect([exported.moves.length, exported.snapshots.length]).toEqual([1, 2]);
-  expect(exported.snapshots[1]).toEqual(await page.evaluate(() => window.__boxedIn.snapshotBoard()));
-  await expect(page.locator('#replay-bar')).not.toHaveClass(/active/);
   expect(errors).toEqual([]);
 });
 
