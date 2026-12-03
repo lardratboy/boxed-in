@@ -71,7 +71,7 @@ Decisions (planned with the user on 2026-12-02):
         retire them, or point them at fixtures captured from our own game.
 
       A step that changes gameplay on purpose re-captures the fixtures in its own PR and explains the change in the decision log.
-- [ ] **2.2 Deploy to GitHub Pages.**
+- [x] **2.2 Deploy to GitHub Pages.**
       - GitHub Actions runs the build and unit tests on every PR, and deploys `main` to Pages (set Vite's `base` for the repo path).
       - The counter.dev analytics loads only in the deployed build (Backlog).
       - Decide whether the original prototype is published too.
@@ -136,7 +136,6 @@ Ideas for after 1.0:
   next to it opens the full Effects panel. This is confusing.
 - The `flairEnabled` / `flairSettings.enabled` setting is loaded but never used.
 - Replays keep only the last 25 moves (`maxWindow`).
-- The counter.dev analytics script loads in every environment, including local development.
 - **u-shape and U-shape can never be discovered.** They are rotations of c-shape and C-shape, which `classifyShape`
   checks first, so 2 of the 17 Collection entries are impossible to earn. Fix options: drop them, or make one pair
   orientation-specific. Unit tests in `tests/unit/shapes.test.js` pin this.
@@ -412,3 +411,15 @@ Ideas for after 1.0:
   to recordings by the step that changes what they compare: pixels in 2.9 or 2.10, saved stats in 2.6. They are not converted now.
   Pixel recordings depend on the machine (fonts, GPU), while comparing with the original live does not. CI (2.2) runs the build and
   unit tests only. The e2e suite stays a local check. `smoke-game` keeps running on both pages.
+- 2026-12-02 (2.2): The game is published on GitHub Pages at https://lardratboy.github.io/boxed-in/. The user's choices:
+  - **Make the repo public.** Pages from a private repo needs a paid plan. Before making it public, the full history (17 commits)
+    was scanned: no secrets or keys, and every commit uses the GitHub noreply address.
+  - **Publish the game only.** The prototype stays in the repo for reference and tests, and Vite's build leaves it out.
+- 2026-12-02 (2.2): `.github/workflows/ci.yml` builds and unit-tests every PR and every push to `main`, then deploys `main` to Pages
+  if the tests pass. The e2e suite stays local (see 2.1).
+  - Builds use the base path `/boxed-in/`, and so does `npm run preview`, which serves the build as Pages will. The dev server
+    and every test stay at `/`.
+  - The counter.dev analytics is no longer in `index.html`. A Vite plugin adds it only to builds made with `ANALYTICS=1`, which
+    only the deploy job sets, so local development, tests and local builds are not counted.
+  - Checked before merge with `vite preview` on a desktop and an emulated iPad (Pro 11) viewport: the build boots under
+    `/boxed-in/` and takes clicks and taps, with no page errors, no failed requests and no test hook.
