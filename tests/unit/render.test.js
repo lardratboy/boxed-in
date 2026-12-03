@@ -77,7 +77,8 @@ describe('starfield matches the original', () => {
     const texture = new THREE.Texture();
     const original = loadOriginalFunction('createEnhancedStarfield', { THREE, Math: seededMath(9), createStarTexture: () => texture });
     const describeField = (g) => g.children.map((p) => ({
-      type: p.type, userData: p.userData,
+      // userData.shades (2.8) is ours alone: each star's shade, kept for recolorStarfield.
+      type: p.type, userData: { speed: p.userData.speed },
       position: Array.from(p.geometry.attributes.position.array),
       customColor: Array.from(p.geometry.attributes.customColor.array),
       size: Array.from(p.geometry.attributes.size.array),

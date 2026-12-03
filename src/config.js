@@ -67,3 +67,12 @@ export const RECORDS = {
     celebrateFrom: { bestMovePoints: 200, maxCombo: 3, bestMoveCubes: 15 },
     showMs: 3000,       // how long the celebration stays on screen (real time, like the toasts)
 };
+
+/**
+ * Levels (2.8) on the lifetime score: level L takes pointsPerStep × (L-1)·L/2 points, so each
+ * level costs pointsPerStep more than the one before (level 2 at 300, 5 at 3,000, 10 at 13,500,
+ * 20 at 57,000). Default settings score about 40 points a move (fixtures, 2.5's refill).
+ */
+export const LEVELS = {
+    pointsPerStep: 300,
+};

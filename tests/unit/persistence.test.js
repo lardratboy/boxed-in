@@ -4,6 +4,7 @@ import { Progress } from '../../src/persistence/progress.js';
 import { SettingsManager } from '../../src/persistence/settings.js';
 import { STORAGE_KEYS } from '../../src/persistence/storage.js';
 import { mulberry32 } from '../../src/core/rng.js';
+import { levelFor } from '../../src/core/levels.js';
 import { COLOR_KEYS } from '../../src/config.js';
 import { loadOriginalClass, loadOriginalConst, memoryStorage } from './original-source.js';
 
@@ -50,7 +51,7 @@ describe('storage keys', () => {
 });
 
 /** Settings added since 0.9, with their defaults. The original knows nothing of them. */
-const SETTINGS_ADDED = { howToPlaySeen: false, sndRecord: true };
+const SETTINGS_ADDED = { howToPlaySeen: false, sndRecord: true, cubeStyle: 'classic', starfieldStyle: 'classic' };
 const without09 = (data) => Object.fromEntries(Object.entries(data).filter(([k]) => !(k in SETTINGS_ADDED)));
 
 describe('SettingsManager loads what the original loads', () => {
@@ -166,8 +167,12 @@ const GROUPS = [
   [left(0, 0), right(0, 0), floor(0, 0)],                            // trifecta
 ];
 const AWARD_KEYS = ['bridge', 'trifecta', 'panel-clear'];
-/** Stats added since 0.9, with their defaults: the personal records (2.7). The original knows nothing of them. */
-const STATS_ADDED = { bestMovePoints: 0, bestMoveCubes: 0 };
+/**
+ * Stats added since 0.9, with their defaults: the personal records (2.7) and the level (2.8). The
+ * original knows nothing of them. (A save's level is the one its lifetime score has earned.)
+ */
+const STATS_ADDED = { bestMovePoints: 0, bestMoveCubes: 0, level: 1 };
+const statsAdded = (stats) => ({ ...STATS_ADDED, level: levelFor(stats?.lifetimeScore || 0) });
 /** Saved progress JSON without the stats added since 0.9 (they come last, so the rest keeps its order). */
 const withoutStatsAdded = (json) => {
   const data = JSON.parse(json);
@@ -202,7 +207,7 @@ describe('Progress loads what the original loads', () => {
     const expected = {
       ...theirs,
       shapes: Object.fromEntries(Object.entries(theirs.shapes).filter(([key]) => keep.has(key))),
-      stats: { ...theirs.stats, ...STATS_ADDED },
+      stats: { ...theirs.stats, ...statsAdded(theirs.stats) },
     };
     expect(ours).toEqual(expected);
   });
@@ -239,7 +244,7 @@ describe('Progress records what the original records, apart from matches (2.4) a
       event(theirs);
       expect(withoutStatsAdded(a.getItem(STORAGE_KEYS.progress))).toBe(b.getItem(STORAGE_KEYS.progress));
     }
-    expect(ours.data).toEqual({ ...theirs.data, stats: { ...theirs.data.stats, ...STATS_ADDED } });
+    expect(ours.data).toEqual({ ...theirs.data, stats: { ...theirs.data.stats, ...statsAdded(theirs.data.stats) } });
     expect(foundOurs).toEqual(foundTheirs);
     expect(foundOurs).toEqual(['panel-clear']);
   });

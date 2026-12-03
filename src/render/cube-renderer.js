@@ -10,6 +10,18 @@ import * as THREE from 'three';
 import { COLOR_LETTERS, COLOR_NUMBERS, SELECTED_SCALE } from '../config.js';
 
 /**
+ * Each Cube Style reward's material (2.8, core/rewards.js), given the cube face texture.
+ * Classic is 0.9's. An unknown style draws as Classic.
+ * @type {Record<string, (map: THREE.Texture) => THREE.Material>}
+ */
+export const CUBE_MATERIALS = {
+    classic: (map) => new THREE.MeshPhongMaterial({ map, shininess: 100 }),
+    matte: (map) => new THREE.MeshLambertMaterial({ map }),
+    glossy: (map) => new THREE.MeshPhongMaterial({ map, shininess: 300, specular: 0x777777 }),
+    glass: (map) => new THREE.MeshPhongMaterial({ map, shininess: 160, specular: 0x555555, transparent: true, opacity: 0.72 }),
+};
+
+/**
  * A cube face texture: the color, a light border and the color's symbol.
  * @param {string} colorKey @param {number} hexColor @param {boolean} [useNumbers]
  * @param {Document} [doc]
@@ -37,12 +49,15 @@ export class InstancedCubeRenderer {
      * @param {THREE.Scene} scene
      * @param {{ colorKeys: () => string[], getColor: (key: string) => number,
      *           effects: { matchFlash: boolean }, now?: () => number,
-     *           createTexture?: typeof createColorTexture }} deps
+     *           createTexture?: typeof createColorTexture, cubeStyle?: () => string }} deps
      *   colorKeys: the colors in play (read when textures are rebuilt and every frame);
-     *   getColor: a color's current hex; effects: read every frame; now: ms clock for pulses
+     *   getColor: a color's current hex; effects: read every frame; now: ms clock for pulses;
+     *   cubeStyle: the Cube Style in use (CUBE_MATERIALS), read when textures are rebuilt
      */
-    constructor(scene, { colorKeys, getColor, effects, now = () => performance.now(), createTexture = createColorTexture }) {
+    constructor(scene, { colorKeys, getColor, effects, now = () => performance.now(), createTexture = createColorTexture,
+        cubeStyle = () => 'classic' }) {
         this.colorKeys = colorKeys;
+        this.cubeStyle = cubeStyle;
         this.getColor = getColor;
         this.effects = effects;
         this.now = now;
@@ -88,7 +103,7 @@ export class InstancedCubeRenderer {
     /** The hex the cubes of color `key` are drawn in now. @param {string} key */
     colorOf(key) { return this.shownColors[key]; }
 
-    /** Rebuild one mesh per color in play (after a change of colors, symbols or color count). */
+    /** Rebuild one mesh per color in play (after a change of colors, symbols, color count or cube style). */
     updateTextures(useNumbers) {
         // Clear existing meshes
         Object.values(this.meshes).forEach(mesh => this.scene.remove(mesh));
@@ -98,7 +113,7 @@ export class InstancedCubeRenderer {
         this.colorKeys().forEach(key => {
             this.shownColors[key] = this.getColor(key);
             const tex = this.createTexture(key, this.shownColors[key], useNumbers);
-            const mat = new THREE.MeshPhongMaterial({ map: tex, shininess: 100 });
+            const mat = (CUBE_MATERIALS[this.cubeStyle()] ?? CUBE_MATERIALS.classic)(tex);
             const mesh = new THREE.InstancedMesh(this.geometry, mat, this.maxInstances);
             mesh.userData = { colorKey: key }; // Identifier for raycasting
             mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

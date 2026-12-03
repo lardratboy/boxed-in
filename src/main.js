@@ -18,7 +18,7 @@ import { RetroSoundManager } from './audio/sound-manager.js';
 import { connectSounds } from './audio/game-sounds.js';
 import { createStage, keepCameraFitted } from './render/scene.js';
 import { ParticlePool, connectParticles } from './render/particles.js';
-import { createEnhancedStarfield } from './render/starfield.js';
+import { createEnhancedStarfield, recolorStarfield } from './render/starfield.js';
 import { InstancedCubeRenderer } from './render/cube-renderer.js';
 import { CubeAnimator } from './render/cube-animation.js';
 import { startRenderLoop } from './render/loop.js';
@@ -27,6 +27,9 @@ import { Hud, connectHud } from './ui/hud.js';
 import { BonusPopups, connectBonuses } from './ui/bonus.js';
 import { ShapeToast } from './ui/toast.js';
 import { RecordCelebration } from './ui/records.js';
+import { LevelDisplay, levelUpToast } from './ui/level.js';
+import { activeReward } from './core/rewards.js';
+import { EVENTS } from './game/events.js';
 import { Picker, connectInput } from './ui/input.js';
 import { connectKeyboard } from './ui/keyboard.js';
 import { connectReplayBar } from './ui/replay-bar.js';
@@ -38,6 +41,7 @@ import { setupEffectsPanel } from './ui/panels/effects.js';
 import { setupSoundsPanel } from './ui/panels/sounds.js';
 import { setupResetDialog } from './ui/panels/reset.js';
 import { setupHowToPlay } from './ui/panels/how-to-play.js';
+import { setupRewardsPanel, STYLE_SETTINGS } from './ui/panels/rewards.js';
 import { installTestHook } from './dev/test-hook.js';
 
 // ---- Sound, game state, progress, settings ----
@@ -54,13 +58,15 @@ const settings = new SettingsManager();
 const effects = loadEffects(settings);
 const celebration = new RecordCelebration({ effects, sound });
 progress.onRecord = records => celebration.show(records);
+// The level's rewards in use (Classic while the chosen one is locked; palettes live in the colors).
+const look = (kind) => activeReward(kind, settings.get(STYLE_SETTINGS[kind]), progress.data.stats.level);
 
 // ---- three.js stage (created in the original's order, so the scene's children keep theirs) ----
 const { scene, camera, renderer } = createStage({
     width: window.innerWidth, height: window.innerHeight, pixelRatio: window.devicePixelRatio,
 });
 document.body.appendChild(renderer.domElement);
-const starfield = createEnhancedStarfield();
+const starfield = createEnhancedStarfield({ tints: look('stars').stars });
 scene.add(starfield);
 const particles = new ParticlePool(scene, 800, { effects });
 keepCameraFitted(renderer, camera);
@@ -84,11 +90,20 @@ const cubeRenderer = new InstancedCubeRenderer(scene, {
     colorKeys: () => rules.activeColorKeys,
     getColor: key => colors.getColor(key),
     effects,
+    cubeStyle: () => look('cubes').id,
 });
+const applyLook = () => {
+    cubeRenderer.updateTextures(rules.usingNumbers);
+    recolorStarfield(starfield, look('stars').stars);
+};
 
 // ---- Apply saved state ----
 state.score = progress.data.stats.lifetimeScore || 0; // the lifetime score
 const hud = new Hud({ state, effects, progress });
+const levelDisplay = new LevelDisplay({ progress });
+levelDisplay.render();
+// A level-up's toast goes before the shape toasts already waiting.
+progress.onLevelUp = rise => { levelDisplay.levelUp(); toast.queue(levelUpToast(rise), { next: true }); };
 state.gameSpeed = SPEED_MAP[effects.gameSpeed] || 1.0;
 starfield.visible = effects.starfield;
 sound.loadSettings(key => settings.get(key));
@@ -113,6 +128,9 @@ connectHud(events, hud);
 connectBonuses(events, new BonusPopups({ state, effects }));
 replay.connect();
 trackProgress(events, progress, families);
+// After progress tracking, which banks the move's points: the HUD's level bar follows the saved score.
+events.on(EVENTS.CHAIN_END, () => levelDisplay.render());
+events.on(EVENTS.CHAIN_CANCEL, () => levelDisplay.render());
 
 // ---- Input and panels ----
 const picker = new Picker(camera, cubeRenderer);
@@ -124,7 +142,7 @@ connectInput({
 /** @type {import('./ui/panels/context.js').UiContext} */
 const ui = {
     state, sound, settings, colors, progress, families, effects, gameSettings: rules, allColorKeys, cubeRenderer, starfield, hud,
-    resetBoard: newGame, enterReplayMode: () => replay.enter(),
+    levelDisplay, applyLook, resetBoard: newGame, enterReplayMode: () => replay.enter(),
 };
 setupSettingsPanel(ui);
 const collection = setupCollectionPanel(ui);
@@ -132,6 +150,7 @@ setupColorsPanel(ui);
 setupEffectsPanel(ui);
 setupSoundsPanel(ui);
 setupResetDialog(ui, collection);
+setupRewardsPanel(ui);
 setupHowToPlay(ui); // opens at once on a first visit
 
 const debug = new DebugBar(document.getElementById('debug-bar'), picker);
@@ -146,4 +165,4 @@ startRenderLoop({
 });
 turn.resolveAtLoad();
 
-if (import.meta.env.DEV) installTestHook({ board, state, turn, progress, families, camera, rules });
+if (import.meta.env.DEV) installTestHook({ board, state, turn, progress, families, camera, rules, cubeRenderer, starfield });

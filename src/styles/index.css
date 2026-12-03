@@ -14,3 +14,4 @@
 @import './debug.css';
 @import './help.css'; /* 2.6; its rules only select its own elements */
 @import './records.css'; /* 2.7; its rules only select its own elements */
+@import './levels.css'; /* 2.8; its rules only select its own elements */

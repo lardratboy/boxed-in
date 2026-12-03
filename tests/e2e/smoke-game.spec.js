@@ -117,6 +117,13 @@ for (const [name, url] of Object.entries(PAGES)) {
         await expect(page.locator('#help-body .help-section')).toHaveCount(6);
         await click('#help-close');
         await expect(page.locator('#help-overlay')).not.toHaveClass(/visible/);
+        // Level & Rewards (2.8, game only): after the reset above, only Classic is open.
+        await click('#settings-rewards-btn');
+        await expect(page.locator('#rewards-overlay')).toHaveClass(/visible/);
+        await expect(page.locator('.reward-choice:not(.locked)')).toHaveCount(3);
+        await page.locator('.reward-choice[data-kind="palette"][data-id="classic"]').dispatchEvent('click');
+        await click('#rewards-close');
+        await expect(page.locator('#rewards-overlay')).not.toHaveClass(/visible/);
       }
       await click('#menu-button');
 

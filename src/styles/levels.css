@@ -1,0 +1,119 @@
+/* --- LEVEL ON THE HUD AND THE LEVEL & REWARDS PANEL (2.8) --- */
+#level-display {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 3px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(0.55rem, 1.5vw, 0.72rem);
+    letter-spacing: 1.5px;
+    color: #bb99ff;
+    text-shadow: 0 0 8px rgba(153, 102, 255, 0.8);
+    transition: transform 0.3s, color 0.3s;
+}
+#level-bar {
+    position: relative;
+    width: clamp(70px, 14vw, 130px);
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(153, 102, 255, 0.2);
+    overflow: hidden;
+}
+#level-fill {
+    position: absolute; top: 0; left: 0; bottom: 0;
+    width: 0;
+    background: linear-gradient(90deg, #9966ff, #00d4ff);
+    box-shadow: 0 0 6px #00d4ff;
+    transition: width 0.8s ease-out;
+}
+#level-display.level-up { color: #ffd700; text-shadow: 0 0 12px #ffd700; transform: scale(1.25); }
+
+#rewards-overlay {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.75);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    z-index: 100;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+}
+#rewards-overlay.visible { opacity: 1; pointer-events: auto; }
+#rewards-panel {
+    width: min(92vw, 480px);
+    max-height: 86vh;
+    background: linear-gradient(135deg, #0d0d1a 0%, #080812 100%);
+    border: 1px solid #9966ff;
+    border-radius: 12px;
+    box-shadow: 0 0 40px rgba(153, 102, 255, 0.25), inset 0 0 30px rgba(0,0,0,0.5);
+    display: flex;
+    flex-direction: column;
+    color: #ddd;
+    font-family: 'Exo 2', sans-serif;
+}
+#rewards-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(153, 102, 255, 0.3);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+#rewards-header h2 {
+    margin: 0;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.1rem;
+    color: #bb99ff;
+    text-shadow: 0 0 10px #9966ff;
+    letter-spacing: 2px;
+}
+#rewards-close {
+    background: none; border: none; color: #666;
+    font-size: 1.4rem; cursor: pointer; padding: 4px 8px;
+    transition: color 0.2s;
+}
+#rewards-close:hover { color: #ff6666; }
+#rewards-level { padding: 14px 20px 10px; text-align: center; border-bottom: 1px solid rgba(153, 102, 255, 0.15); }
+.rewards-level-title { font-family: 'Orbitron', sans-serif; font-size: 1.3rem; color: #ffd700; text-shadow: 0 0 10px #ffd700; }
+.rewards-bar { margin: 8px auto 6px; width: 80%; height: 8px; border-radius: 4px; background: rgba(153, 102, 255, 0.2); overflow: hidden; }
+.rewards-bar-fill { height: 100%; background: linear-gradient(90deg, #9966ff, #00d4ff); }
+.rewards-level-next { font-size: 0.75rem; color: #999; }
+#rewards-body { padding: 4px 20px 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.rewards-group h3 {
+    margin: 14px 0 8px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.8rem;
+    letter-spacing: 1px;
+    color: #bb99ff;
+}
+.rewards-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.reward-choice {
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    min-height: 74px;
+    padding: 8px 6px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid #333;
+    border-radius: 8px;
+    color: #ccc;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+.reward-choice:hover:not(.locked) { border-color: #9966ff; }
+.reward-choice.active { border-color: #00d4ff; background: rgba(0, 212, 255, 0.12); color: #fff; box-shadow: 0 0 10px rgba(0, 212, 255, 0.3); }
+.reward-choice.locked { cursor: default; opacity: 0.45; }
+.reward-lock { font-size: 0.65rem; color: #999; }
+.reward-swatches { display: grid; grid-template-columns: repeat(4, 10px); gap: 2px; }
+.reward-swatch { width: 10px; height: 10px; border-radius: 2px; }
+.reward-stars { display: flex; gap: 7px; align-items: center; height: 22px; }
+.reward-star { width: 6px; height: 6px; border-radius: 50%; }
+.reward-star:nth-child(2) { width: 8px; height: 8px; }
+.reward-star:nth-child(3) { width: 11px; height: 11px; }
+.reward-cube { width: 20px; height: 20px; border-radius: 3px; background: #33aaff; }
+.reward-cube-classic { background: linear-gradient(135deg, #8fd0ff 0%, #2a7fd4 45%, #1a4f99 100%); }
+.reward-cube-matte { background: #2f74b8; }
+.reward-cube-glossy { background: linear-gradient(135deg, #ffffff 0%, #6cc0ff 22%, #1f6fc0 60%, #0d3a70 100%); }
+.reward-cube-glass { background: linear-gradient(135deg, rgba(160, 220, 255, 0.9), rgba(40, 120, 220, 0.35)); border: 1px solid rgba(200, 235, 255, 0.7); }

@@ -2,8 +2,12 @@
  * The background starfield: three layers of textured points at different depths, sizes,
  * tints and drift speeds. The original generator, moved verbatim. Randomness is
  * cosmetic (Math.random by default), never the game RNG.
+ *
+ * Since 2.8 the three layers' tints can change (the Starfield rewards, core/rewards.js):
+ * recolorStarfield() repaints the stars in place, each keeping its own shade.
  */
 import * as THREE from 'three';
+import { CLASSIC_STARS } from '../core/rewards.js';
 
 /** A soft round dot for star sprites. @param {Document} [doc] */
 export function createStarTexture(doc = document) {
@@ -21,15 +25,18 @@ export function createStarTexture(doc = document) {
 }
 
 /**
- * @param {{ random?: () => number, texture?: THREE.Texture }} [opts]
- * @returns {THREE.Group} one THREE.Points per layer, each with userData.speed
+ * @param {{ random?: () => number, texture?: THREE.Texture, tints?: number[] }} [opts]
+ *   tints: the three layers' colors, far to near (default: Classic, 0.9's)
+ * @returns {THREE.Group} one THREE.Points per layer, each with userData.speed and userData.shades
+ *   (each star's lightness offset, for recolorStarfield); the group's userData.tints are the tints in use
  */
-export function createEnhancedStarfield({ random = Math.random, texture = createStarTexture() } = {}) {
+export function createEnhancedStarfield({ random = Math.random, texture = createStarTexture(), tints = CLASSIC_STARS } = {}) {
     const group = new THREE.Group();
+    group.userData.tints = [...tints];
     const layers = [
-        { count: 1200, baseSize: 1.0, sizeVar: 1.5, speed: 0.00015, radius: 55, color: 0xffffff },
-        { count: 600, baseSize: 2.0, sizeVar: 2.5, speed: 0.0003, radius: 45, color: 0x88ccff },
-        { count: 150, baseSize: 3.5, sizeVar: 4.0, speed: 0.0005, radius: 35, color: 0xffddaa }
+        { count: 1200, baseSize: 1.0, sizeVar: 1.5, speed: 0.00015, radius: 55, color: tints[0] },
+        { count: 600, baseSize: 2.0, sizeVar: 2.5, speed: 0.0003, radius: 45, color: tints[1] },
+        { count: 150, baseSize: 3.5, sizeVar: 4.0, speed: 0.0005, radius: 35, color: tints[2] }
     ];
     const vertexShader = `
         attribute float size; attribute vec3 customColor; varying vec3 vColor;
@@ -41,12 +48,14 @@ export function createEnhancedStarfield({ random = Math.random, texture = create
     `;
     layers.forEach(layer => {
         const geo = new THREE.BufferGeometry();
-        const positions = [], colors = [], sizes = [];
+        const positions = [], colors = [], sizes = [], shades = [];
         for (let i = 0; i < layer.count; i++) {
             const r = layer.radius + random() * 25, theta = random() * Math.PI * 2, phi = Math.acos(2 * random() - 1);
             positions.push(r * Math.sin(phi) * Math.cos(theta), r * Math.sin(phi) * Math.sin(theta), r * Math.cos(phi));
             const c = new THREE.Color(layer.color);
-            c.offsetHSL(0, 0, (random() - 0.5) * 0.2);
+            const shade = (random() - 0.5) * 0.2;
+            shades.push(shade);
+            c.offsetHSL(0, 0, shade);
             colors.push(c.r, c.g, c.b);
             sizes.push(layer.baseSize + random() * layer.sizeVar);
         }
@@ -55,10 +64,27 @@ export function createEnhancedStarfield({ random = Math.random, texture = create
         geo.setAttribute('size', new THREE.Float32BufferAttribute(sizes, 1));
         const mat = new THREE.ShaderMaterial({ uniforms: { uTexture: { value: texture } }, vertexShader, fragmentShader, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
         const points = new THREE.Points(geo, mat);
-        points.userData = { speed: layer.speed };
+        points.userData = { speed: layer.speed, shades };
         group.add(points);
     });
     return group;
+}
+
+/**
+ * Repaint the stars in new layer tints (2.8), keeping each star's position, size and shade.
+ * @param {THREE.Group} starfield @param {number[]} tints  far to near
+ */
+export function recolorStarfield(starfield, tints) {
+    starfield.userData.tints = [...tints];
+    starfield.children.forEach((layer, i) => {
+        const attr = layer.geometry.getAttribute('customColor');
+        layer.userData.shades.forEach((shade, j) => {
+            const c = new THREE.Color(tints[i]);
+            c.offsetHSL(0, 0, shade);
+            attr.setXYZ(j, c.r, c.g, c.b);
+        });
+        attr.needsUpdate = true;
+    });
 }
 
 /** Drift each layer by its speed; one frame. @param {THREE.Group} starfield */

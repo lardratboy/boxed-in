@@ -12,14 +12,11 @@
  * saved map replace the defaults wholesale, so a missing color loaded as undefined.
  */
 import { COLOR_KEYS } from '../config.js';
+import { CLASSIC_COLORS } from '../core/rewards.js';
 import { STORAGE_KEYS } from './storage.js';
 
-/** Default color for each key, as 0xRRGGBB. */
-export const DEFAULT_COLOR_MAP = {
-    'red': 0xff0000, 'green': 0x33cc00, 'blue': 0x0000ff,
-    'yellow': 0xfffd00, 'magenta': 0xac00dc,
-    'cyan': 0x00ddff, 'gray': 0xaaaaaa, 'orange': 0xeaaa04
-};
+/** Default color for each key, as 0xRRGGBB: the Classic palette (core/rewards.js). */
+export const DEFAULT_COLOR_MAP = CLASSIC_COLORS;
 
 /** A color as saved: an integer 0xRRGGBB. */
 const isColor = (v) => Number.isInteger(v) && v >= 0 && v <= 0xffffff;
@@ -64,6 +61,13 @@ export class ColorManager {
     getColor(key) { return this.data.colors[key]; }
     setColor(key, hex) { this.data.colors[key] = hex; }
     getColorMap() { return { ...this.data.colors }; }
+    /** Set every color from a palette (core/rewards.js) and save. @param {Record<string, number>} colors */
+    applyPalette(colors) {
+        for (const key of this.colorNames) if (isColor(colors[key])) this.data.colors[key] = colors[key];
+        this.save();
+    }
+    /** Whether the colors are exactly a palette's. @param {Record<string, number>} colors */
+    matches(colors) { return this.colorNames.every(key => this.data.colors[key] === colors[key]); }
     hexToInt(hex) { return parseInt(hex.replace('#', ''), 16); }
     intToHex(int) { return '#' + int.toString(16).padStart(6, '0'); }
 }
