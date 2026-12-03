@@ -76,7 +76,7 @@ Decisions (planned with the user on 2026-12-02):
       - The counter.dev analytics loads only in the deployed build (Backlog).
       - Decide whether the original prototype is published too.
       - Done when the game plays at the Pages URL on a desktop browser and on a tablet.
-- [ ] **2.3 Fix the Backlog bugs that do not change gameplay.** For replay:
+- [x] **2.3 Fix the Backlog bugs that do not change gameplay.** For replay:
       - stepping past the last move
       - the ⏸ button left showing
       - a pending animated step that survives leaving replay
@@ -125,7 +125,7 @@ Ideas for after 1.0:
   boards and replay files make it cheap. It would be a second mode beside endless play, not a replacement.
 - A TypeScript migration, reconsidered when Phase 2 is done.
 
-## Backlog (problems found in the original; steps 2.3, 2.4 and 2.8 fix them)
+## Backlog (problems found in the original; steps 2.4 and 2.8 fix them)
 
 - **The smart refill mostly does nothing.** `applyGravity` passes `finalGridPos` with the wall's fixed coordinate set to `0`
   (e.g. `{gridX: 0, …}` for the left wall), but cubes on that face have `-1`. As a result, same-face checks in
@@ -142,36 +142,12 @@ Ideas for after 1.0:
 - **Matches that fit no pattern are missing from the stats.** `classifyShape` returns null for groups of 5 or fewer cells
   that match no pattern (the mirrored S, i.e. a Z; a 3-cube corner; most 5-cube shapes), and `recordMatch` returns before
   counting `totalMatches` and `totalCubesCleared`. Score is not affected. Decide whether Z should count as an S.
-- **Saved colors are fragile.** `ColorManager.save()` does not catch storage errors (the other managers do), so a full or
-  blocked localStorage throws from the Colors panel's Apply button. On load, a saved color map replaces the defaults
-  wholesale, so a save missing a color key loads that color as `undefined`. Both are pinned in `tests/unit/persistence.test.js`.
 - **Scoring before the first click is inconsistent.** Until `hasUserInteracted` is set, Smart Move, Line Clear and Panel Clear
   are skipped, but Boxed In, Triple Threat and the chain score still count. It is latent, because the only turn that runs before a click is
   the load-time check, on a board that `reset()` has already settled. Pinned in `tests/unit/scoring.test.js` and `turn.test.js`.
-- **A pending animated replay step survives leaving replay.** `replayAnimatedStep` schedules `trySwap` 300 ms ahead on a plain
-  `setTimeout`. Pausing auto-play and pressing Play From Here (or Exit) inside that window does not cancel it, so the swap still runs on
-  cubes from the replay board. It can make the smoke test's UI tour flaky under load (seen once in 1.7's full e2e run; it passed 24 of 24 times alone).
-- **Sound previews are cut short while sound is off.** `preview()` turns the master switch on only for the duration of the call, so
-  notes that a recipe schedules for later stay silent. With Settings > Sound off, Match, Explode, Boxed In, Smart Move and Goal
-  Discovered preview nothing, and the others play only their first note. Confirmed in the browser on both pages in 1.8.
-- **Particles keep the colors from page load.** Particle bursts take their color from `colorMap`, a copy made at startup, while cube
-  textures read the live color settings. After the Colors panel changes a color, its particles stay the old color until a reload.
-- **The panels build HTML from saved data.** The Colors, Sounds and Collection panels and the shape toast are built with
-  `innerHTML` templates, kept verbatim in 1.10 for parity. The Colors panel puts the saved color value into an attribute and a
-  `style`, so a hand-edited `boxedIn_colors` entry that is a string rather than a number is injected as markup (self-XSS through
-  localStorage only). In Phase 2, build these rows with `createElement` and `textContent`, and validate saved colors on load.
-- **Replay can step past its last move.** Jumping (End or the slider) while an animated step is playing does not cancel it.
-  When that step's chain ends, `onChainComplete` still adds one to the index, so the index can land past the last board state.
-  The label then reads e.g. "Move 7 / 6", and Play From Here throws reading a snapshot that does not exist. Found by the differential
-  test in 1.11, which pins it: `tests/unit/replay.test.js` expects both pages to throw the same error.
-- **Leaving replay during auto-play leaves the button showing ⏸.** Exit and Play From Here stop auto-play without updating the button,
-  so the next replay starts with the pause symbol showing while nothing plays.
-- **Import and Export are hidden outside replay mode.** They live on the replay bar, which only shows in replay mode, and replay mode
-  needs at least one move. A fresh game (or one just reset by a color-count change) cannot import a replay. The live-log branch of
-  `exportReplay` is unreachable.
 - The move log saved under `boxedin-replay` is never read back. It is write-only.
-- To investigate: changing the color count while a chain is still resolving calls `initBoard()` while
-  `processMatches` timers are still pending.
+- `src/game/replay.js` is 375 lines, over the ~300 guideline (330 before 2.3). Split the move log (`startLog`, `recordMove`,
+  `recordSnapshot`, `exportData`) into its own module.
 
 ## Decision log
 
@@ -427,3 +403,42 @@ Ideas for after 1.0:
   on 100 boards, replay session seed 11) ran past Vitest's 5 s default on the GitHub runner (5.6 to 9.4 s; about 4.6 s locally).
   The PR's own run had passed just under the limit, and a rerun failed again. The unit-test timeout is now 30 s
   (`vite.config.js`), for the whole suite rather than per test, so the next heavy test doesn't hit the same limit.
+- 2026-12-02 (2.3): Nine Backlog bugs fixed without changing gameplay. The golden fixtures are unchanged (`fixtures:capture -- --check`).
+  - **Stopping a turn.** `Turn.cancel()` makes every pending timer of the turn do nothing and ends a chain under way with a new
+    event, `CHAIN_CANCEL` (no `CHAIN_END`, no chain score; bonuses already scored stay, and progress saves them). It is used
+    only where the board is about to be replaced: a new game, and replay stopping an animated move.
+  - **Replay.** Jumping (Home, End, the slider, stepping back), Exit and Play From Here during an animated move now stop that move
+    first: its pending swap never runs and its chain is cancelled. So the move can't land on another board, and the index can't pass
+    the last board state. Play From Here mid-move forks at the board before the move (the one shown in the label). Leaving replay
+    resets the auto-play button to ⏩.
+  - **Import and Export** are also in the menu, under Replay Mode, so a fresh game can import and the live log can be exported
+    without entering replay. Export is disabled until there is a move. The replay bar keeps its own buttons.
+  - **Found on the way:** with Import in the menu, a replay can be imported while a live chain is resolving. The original then let
+    the chain run on the replay's board. The import now waits for the chain to end, then opens (a new game in between drops it).
+  - **Color count.** A new game first leaves replay and cancels the turn in progress, so a chain (or a replayed move) still
+    resolving when the color count changes no longer runs on the new board, adds its chain score, or logs a move with no board.
+  - **Saved colors.** `save()` catches storage errors. On load, a saved color that is not an integer 0x000000-0xFFFFFF loads as its
+    default, a missing one is added, and unknown keys are dropped. The saved key order is kept, because it is the play order (the
+    color count takes the first N), so a player's 0.9 save keeps the same colors in play.
+  - **Particles** burst in the color the cube renderer last drew (`InstancedCubeRenderer.colorOf`), so they change when the Colors
+    panel applies a change, and not before. `connectParticles` takes the renderer itself.
+  - **Panels.** The Colors, Sounds and Collection panels and the shape toast are built with `createElement` and `textContent`
+    (`el()` in `ui/dom.js`). The debug bar keeps `innerHTML`, as it shows no saved data.
+  - **Sound previews** play the whole sound with Settings > Sound off. The recipe plays on a stand-in for the sound manager whose own
+    switch is on, so the real switch never changes.
+- 2026-12-02 (2.3): Tests. The differential tests now compare with the original only where it is right:
+  - The replay session tries no jump, exit, fork or import while a move animates or a live chain resolves. The auto-play button is
+    held to the auto-play state instead of to the original's button.
+  - With sound off, a preview is compared with the original's preview with sound on.
+  - The partial color map case moved to new tests of the fix.
+  - New: replay interruptions in every way and phase, plus a random session that interrupts anywhere and checks invariants after
+    every step; `Turn.cancel` at every timer of a chain; a new game mid-chain and mid-replay; bad saved colors; particle colors.
+    `tests/e2e/backlog-fixes.spec.js` (game only) checks markup in saved data, the menu's Import and Export, and a color count
+    change mid-chain in the page.
+- 2026-12-02 (2.3): `ui-tour.json` re-recorded. Its diff is the new Import and Export buttons in the menu, plus whitespace: the
+  rebuilt panels have no whitespace text nodes between tags, and lose a trailing space in two class names. With those three
+  normalized away, the old and new recordings are identical in all 85 steps. `replay-tour.json` is unchanged. From now on,
+  `REFERENCE=original` no longer matches the UI tour (the original has no Import and Export in its menu).
+- 2026-12-02 (2.3): The smoke UI tour on the **original** page can still fail under load, because the original keeps the
+  replay bug fixed here (a pending replay swap that survives leaving replay). It failed once in 2.3's full e2e run (92 of 93 passed)
+  and passed 40 of 40 times alone. Our page no longer has the bug.

@@ -4,6 +4,7 @@ import { Progress } from '../../src/persistence/progress.js';
 import { SettingsManager } from '../../src/persistence/settings.js';
 import { STORAGE_KEYS } from '../../src/persistence/storage.js';
 import { mulberry32 } from '../../src/core/rng.js';
+import { COLOR_KEYS } from '../../src/config.js';
 import { loadOriginalClass, loadOriginalConst, memoryStorage } from './original-source.js';
 
 /**
@@ -78,9 +79,8 @@ describe('ColorManager loads what the original loads', () => {
   const cases = {
     'nothing saved': undefined,
     'customized colors': JSON.stringify({ colors: { ...DEFAULT_COLOR_MAP, red: 0x123456, cyan: 0xabcdef } }),
-    // Saved colors replace the whole map, so missing keys load as undefined (as in the original).
-    'a partial color map': JSON.stringify({ colors: { red: 0x111111 } }),
     'corrupt JSON': '{"colors":',
+    // A partial or invalid map is where 2.3 parts from the original: see below.
   };
   it.each(Object.entries(cases))('%s', (_, saved) => {
     const k = STORAGE_KEYS.colors;
@@ -100,6 +100,41 @@ describe('ColorManager loads what the original loads', () => {
     const a = memoryStorage(), b = memoryStorage();
     for (const m of [Ours.Colors(a), Original.Colors(b)]) { m.setColor('blue', 0x010203); m.save(); }
     expect(a.getItem(STORAGE_KEYS.colors)).toBe(b.getItem(STORAGE_KEYS.colors));
+  });
+});
+
+describe('ColorManager survives bad saved colors (fixed in 2.3)', () => {
+  const load = (colors) => new ColorManager(store(STORAGE_KEYS.colors, JSON.stringify({ colors }))).data.colors;
+  const defaultsWith = (changes) => ({ ...new ColorManager(memoryStorage()).data.colors, ...changes });
+
+  it('keeps the saved colors, in their saved order (the play order), and adds missing ones after them', () => {
+    const colors = load({ cyan: 0x111111, red: 0x222222 });
+    expect(Object.keys(colors).slice(0, 2)).toEqual(['cyan', 'red']);
+    expect(colors).toEqual(defaultsWith({ cyan: 0x111111, red: 0x222222 }));
+    expect(Object.keys(colors).sort()).toEqual([...COLOR_KEYS].sort());
+  });
+
+  it('loads a color that is not 0x000000-0xFFFFFF as its default, in its place, and drops unknown keys', () => {
+    const markup = '#f00" onerror="alert(1)';
+    const colors = load({ red: markup, green: 1.5, blue: -1, yellow: 0x1000000, magenta: null, pink: 0x123456, gray: 0 });
+    expect(colors).toEqual(defaultsWith({ gray: 0 }));
+    expect(Object.keys(colors).slice(0, 5)).toEqual(['red', 'green', 'blue', 'yellow', 'magenta']);
+  });
+
+  it('loads the defaults when the saved colors are not a map', () => {
+    for (const colors of [null, 'red', 7, []]) expect(load(colors)).toEqual(defaultsWith({}));
+  });
+
+  it('save() reports a storage error instead of throwing (the Colors panel Apply button)', () => {
+    const storage = memoryStorage();
+    storage.setItem = () => { throw new Error('QuotaExceededError'); };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const colors = new ColorManager(storage);
+    colors.setColor('red', 0x010101);
+    expect(() => colors.save()).not.toThrow();
+    expect(() => colors.reset()).not.toThrow();
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
   });
 });
 

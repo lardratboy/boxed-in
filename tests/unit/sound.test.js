@@ -98,10 +98,14 @@ describe('RetroSoundManager matches the original (differential)', () => {
       it(`plays the same notes at the same times: context ${ctxState}, ${name}`, () => {
         for (const call of CALLS) {
           const { original, ours } = pair(extra);
-          run(original, setup, call);
+          // Fixed in 2.3: with the master switch off, a preview plays in full, as the original
+          // plays it with the switch on (the original cut it short), and the switch stays off.
+          const previewWhileOff = name === 'master switch off' && call[0] === 'preview';
+          run(original, previewWhileOff ? setups['all on'] : setup, call);
           run(ours, setup, call);
           expect(ours.log, JSON.stringify(call)).toEqual(original.log);
-          expect([ours.synth.enabled, ours.synth.toggles]).toEqual([original.synth.enabled, original.synth.toggles]);
+          expect([ours.synth.enabled, ours.synth.toggles])
+            .toEqual([previewWhileOff ? false : original.synth.enabled, original.synth.toggles]);
         }
       });
     }
@@ -126,6 +130,22 @@ describe('RetroSoundManager matches the original (differential)', () => {
     expect(ours.warnings).toEqual(['Web Audio API not supported']);
     expect(original.warnings).toEqual(ours.warnings);
     expect([ours.synth.enabled, ours.synth.audioContext]).toEqual([original.synth.enabled, original.synth.audioContext]);
+  });
+
+  it('previews every note of every sound while sound is off, and leaves it off (fixed in 2.3)', () => {
+    for (const d of SOUND_DEFS) {
+      const on = pair().ours, off = pair().ours;
+      off.synth.setEnabled(false);
+      for (const side of [on, off]) { side.synth.preview(d.key); side.clock.runAll(); }
+      expect(off.log.length, d.key).toBeGreaterThan(0);
+      expect(off.log, d.key).toEqual(on.log);
+      expect(off.synth.enabled).toBe(false);
+      // Ordinary play still obeys the switch, before and after a preview.
+      off.log.length = 0;
+      off.synth.play(d.key);
+      off.clock.runAll();
+      expect(off.log, d.key).toEqual([]);
+    }
   });
 
   it('resume wakes a suspended context only', () => {

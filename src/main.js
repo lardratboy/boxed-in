@@ -27,7 +27,7 @@ import { BonusPopups, connectBonuses } from './ui/bonus.js';
 import { ShapeToast } from './ui/toast.js';
 import { Picker, connectInput } from './ui/input.js';
 import { connectKeyboard } from './ui/keyboard.js';
-import { connectReplayBar } from './ui/replay-bar.js';
+import { connectReplayBar, exportReplay, importReplay } from './ui/replay-bar.js';
 import { DebugBar } from './ui/debug.js';
 import { setupSettingsPanel } from './ui/panels/settings.js';
 import { setupCollectionPanel } from './ui/panels/collection.js';
@@ -67,9 +67,7 @@ const board = new Board({
     get minMatchSize() { return rules.minMatchSize; },
 });
 const colors = new ColorManager();
-// Particles take their colors from this copy made at load (a Backlog item).
-const colorMap = colors.getColorMap();
-const allColorKeys = Object.keys(colorMap);
+const allColorKeys = Object.keys(colors.getColorMap());
 const rules = loadGameSettings(settings, allColorKeys);
 const cubeRenderer = new InstancedCubeRenderer(scene, {
     colorKeys: () => rules.activeColorKeys,
@@ -86,18 +84,20 @@ sound.loadSettings(key => settings.get(key));
 cubeRenderer.updateTextures(rules.usingNumbers);
 
 // ---- New game, turn flow, replay ----
-// The turn flow is created below; the replay plays logged moves through it.
-const replay = new Replay({ board, state, events, swap: (a, b) => turn.trySwap(a, b), save: saveReplayLog });
-const newGame = () => startNewGame({ board, replay, rules });
+// The replay plays logged moves through the turn flow; a new game cancels the turn in progress.
+const turn = new Turn({ board, state, events, rules });
+const replay = new Replay({
+    board, state, events, swap: (a, b) => turn.trySwap(a, b), cancelTurn: () => turn.cancel(), save: saveReplayLog,
+});
+const newGame = () => startNewGame({ board, replay, rules, turn });
 newGame();
 hud.renderScore(state.score);
-const turn = new Turn({ board, state, events, rules });
 
 // ---- Turn events -> sound, particles, HUD, popups, replay log, progress ----
 // Subscription order is behavior: sounds before progress (the discovery jingle follows the
 // match sound), and the HUD before progress (it reads the best combo before it is updated).
 connectSounds(events, sound);
-connectParticles(events, particles, key => colorMap[key]);
+connectParticles(events, particles, cubeRenderer);
 connectHud(events, hud);
 connectBonuses(events, new BonusPopups({ state, effects }));
 replay.connect();
@@ -114,6 +114,9 @@ connectInput({
 const ui = {
     state, sound, settings, colors, progress, effects, gameSettings: rules, allColorKeys, cubeRenderer, starfield, hud,
     resetBoard: newGame, enterReplayMode: () => replay.enter(),
+    canExportReplay: () => replay.canExport(),
+    exportReplay: () => exportReplay(replay),
+    importReplay: () => importReplay(replay),
 };
 setupSettingsPanel(ui);
 const collection = setupCollectionPanel(ui);

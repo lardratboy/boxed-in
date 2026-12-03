@@ -1,7 +1,7 @@
 /**
  * The replay bar (buttons, slider, "Move i / n" label, speed) and the move indicator, driven by
  * REPLAY_* events from game/replay.js; plus exporting the log as a download and importing a
- * replay file. The original DOM code, moved verbatim.
+ * replay file, from the bar or (since 2.3) the menu. The original DOM code, moved.
  *
  * @typedef {import('../game/replay.js').Replay} Replay
  */
@@ -62,8 +62,11 @@ export function connectReplayBar(events, replay, { doc = document, schedule = (f
     $('replay-slider').addEventListener('input', e => replay.seek(parseInt(e.target.value)));
 }
 
-/** Download the replay shown (or the live log) as boxedin-replay-<time>.json. */
-function exportReplay(replay, doc) {
+/**
+ * Download the replay shown (or the live log) as boxedin-replay-<time>.json.
+ * @param {Replay} replay @param {Document} [doc]
+ */
+export function exportReplay(replay, doc = document) {
     const data = replay.exportData();
     if (!data) return;
     const json = JSON.stringify(data, null, 2);
@@ -76,8 +79,11 @@ function exportReplay(replay, doc) {
     URL.revokeObjectURL(url);
 }
 
-/** Pick a .json file and replay it from its first move. */
-function importReplay(replay, doc) {
+/**
+ * Pick a .json file and replay it from its first move.
+ * @param {Replay} replay @param {Document} [doc]
+ */
+export function importReplay(replay, doc = document) {
     const input = doc.createElement('input');
     input.type = 'file';
     input.accept = '.json';

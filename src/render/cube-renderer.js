@@ -53,6 +53,8 @@ export class InstancedCubeRenderer {
         this.dummy = new THREE.Object3D();
         this.maxInstances = 150; // Safety buffer
         this.instanceLookup = {}; // Map<colorKey, Map<instanceId, LogicalCube>>
+        /** @type {Record<string, number>} the hex each color's cubes are drawn in (set by updateTextures) */
+        this.shownColors = {};
 
         // Selection Cursor (Single mesh)
         const edges = new THREE.EdgesGeometry(this.geometry);
@@ -83,6 +85,9 @@ export class InstancedCubeRenderer {
         this.updateTextures(false);
     }
 
+    /** The hex the cubes of color `key` are drawn in now. @param {string} key */
+    colorOf(key) { return this.shownColors[key]; }
+
     /** Rebuild one mesh per color in play (after a change of colors, symbols or color count). */
     updateTextures(useNumbers) {
         // Clear existing meshes
@@ -91,7 +96,8 @@ export class InstancedCubeRenderer {
 
         // Create new meshes for current active colors
         this.colorKeys().forEach(key => {
-            const tex = this.createTexture(key, this.getColor(key), useNumbers);
+            this.shownColors[key] = this.getColor(key);
+            const tex = this.createTexture(key, this.shownColors[key], useNumbers);
             const mat = new THREE.MeshPhongMaterial({ map: tex, shininess: 100 });
             const mesh = new THREE.InstancedMesh(this.geometry, mat, this.maxInstances);
             mesh.userData = { colorKey: key }; // Identifier for raycasting

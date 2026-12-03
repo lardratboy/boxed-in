@@ -4,6 +4,10 @@
  * state.gameSpeed when it is scheduled) and emits events (game/events.js) instead of
  * touching the DOM or sound. The original trySwap and processMatches, moved.
  *
+ * cancel() abandons the turn in progress: its pending timers do nothing when they fire. A new
+ * game and replay (jumping or leaving during an animated move) cancel the turn before they
+ * replace the board, so no timer of the old turn runs on the new board.
+ *
  * @typedef {import('../core/cube.js').LogicalCube} LogicalCube
  * @typedef {(fn: () => void, ms: number) => unknown} Schedule
  */
@@ -28,6 +32,32 @@ export class Turn {
         this.events = events;
         this.rules = rules;
         this.schedule = schedule;
+        /** Bumped by cancel(); a timer runs only if no cancel came since it was scheduled. */
+        this.generation = 0;
+    }
+
+    /** Schedule `fn` for this turn: it does nothing if the turn is cancelled first. */
+    later(fn, ms) {
+        const generation = this.generation;
+        this.schedule(() => { if (generation === this.generation) fn(); }, ms);
+    }
+
+    /**
+     * Abandon the turn in progress, if any: its timers will do nothing, and a chain under way
+     * ends without its chain score (bonuses already scored stay), emitting CHAIN_CANCEL.
+     * @returns {boolean} whether a chain was under way
+     */
+    cancel() {
+        const { state, events } = this;
+        this.generation++;
+        if (!state.isProcessing) return false;
+        const { comboLevel, comboCubesTotal: cubesCleared } = state;
+        events.emit(EVENTS.CHAIN_CANCEL, { comboLevel, cubesCleared, score: state.score, ...this.context() });
+        state.isProcessing = false;
+        state.comboLevel = 0;
+        state.comboCubesTotal = 0;
+        state.lastSwappedCubes = { cube1: null, cube2: null };
+        return true;
     }
 
     /** Flags every event carries, read now. */
@@ -40,7 +70,7 @@ export class Turn {
      * starts settled, so it normally finds nothing.
      */
     resolveAtLoad() {
-        this.schedule(() => { if (!this.state.isProcessing) this.processMatches(); }, TIMING.initialResolve);
+        this.later(() => { if (!this.state.isProcessing) this.processMatches(); }, TIMING.initialResolve);
     }
 
     /**
@@ -64,7 +94,7 @@ export class Turn {
         this.board.swap(c1, c2);
         state.lastSwappedCubes = { cube1: c1, cube2: c2 };
         state.select(null);
-        this.schedule(() => this.processMatches(), TIMING.swapToMatch * state.gameSpeed);
+        this.later(() => this.processMatches(), TIMING.swapToMatch * state.gameSpeed);
     }
 
     /** One round: clear the board's matches and schedule the next round, or end the turn. */
@@ -98,12 +128,12 @@ export class Turn {
         });
 
         // Phase 2: After highlight pause, inflate
-        this.schedule(() => {
+        this.later(() => {
             matchedCubes.forEach(c => { c.matchPhase = 2; });
         }, TIMING.highlight * state.gameSpeed);
 
         // Phase 3: After inflate, pop — particles, sounds, mark dying
-        this.schedule(() => {
+        this.later(() => {
             matches.forEach((group, gi) => {
                 group.forEach((c, ci) => {
                     if (c.matchPhase > 0 && !c.isDying) {
@@ -128,12 +158,12 @@ export class Turn {
         }
 
         // Wait for highlight + inflate + shrink before cleanup
-        this.schedule(() => {
+        this.later(() => {
             // Remove dead cubes from array
             board.cubes = board.cubes.filter(c => !c.isDying);
             board.updateRowArrays();
             board.applyGravity();
-            this.schedule(() => this.processMatches(), TIMING.nextRound * state.gameSpeed);
+            this.later(() => this.processMatches(), TIMING.nextRound * state.gameSpeed);
         }, TIMING.clear * state.gameSpeed);
     }
 

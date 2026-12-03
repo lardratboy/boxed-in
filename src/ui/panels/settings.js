@@ -1,7 +1,8 @@
 /**
  * The Settings panel (menu button): symbols, swap mode, match size, color count, spinning
- * cubes and sound, plus the buttons that open the other panels and replay. The original
- * handlers and initializeUIFromSettings, moved verbatim (button rendering shared).
+ * cubes and sound, plus the buttons that open the other panels and replay, and (since 2.3)
+ * export and import a replay. The original handlers and initializeUIFromSettings, moved
+ * (button rendering shared).
  *
  * @typedef {import('./context.js').UiContext} UiContext
  */
@@ -38,6 +39,11 @@ function renderFlair(spinningCubes) {
     btn.classList.toggle('disabled', !spinningCubes);
 }
 
+// Export needs at least one move (the live log, or the replay shown)
+function renderReplayFiles(canExport) {
+    document.getElementById('settings-replay-export').disabled = !canExport;
+}
+
 function renderSound(enabled) {
     const btn = document.getElementById('toggle-sound');
     btn.textContent = enabled ? '🔊 On' : '🔇 Off';
@@ -54,7 +60,7 @@ export function setupSettingsPanel(ctx) {
     const toggleSettings = () => {
         const el = document.getElementById('settings-overlay');
         if (el.classList.contains('visible')) { el.classList.remove('visible'); setTimeout(() => el.style.display='none',300); document.getElementById('menu-button').classList.remove('open'); }
-        else { el.style.display='flex'; el.offsetHeight; el.classList.add('visible'); document.getElementById('menu-button').classList.add('open'); state.select(null); }
+        else { renderReplayFiles(ctx.canExportReplay()); el.style.display='flex'; el.offsetHeight; el.classList.add('visible'); document.getElementById('menu-button').classList.add('open'); state.select(null); }
         sound.click();
     };
     setupButton('menu-button', toggleSettings);
@@ -111,6 +117,8 @@ export function setupSettingsPanel(ctx) {
     });
 
     setupButton('settings-replay-btn', () => { state.select(null); toggleSettings(); ctx.enterReplayMode(); });
+    setupButton('settings-replay-export', () => { ctx.exportReplay(); sound.click(); });
+    setupButton('settings-replay-import', () => { toggleSettings(); ctx.importReplay(); });
 
     // INITIALIZE UI FROM SAVED SETTINGS
     renderSymbols(gameSettings.usingNumbers);
@@ -119,6 +127,7 @@ export function setupSettingsPanel(ctx) {
     renderColorCount(gameSettings.colorCount);
     renderFlair(effects.spinningCubes);
     renderSound(sound.isEnabled());
+    renderReplayFiles(ctx.canExportReplay());
 
     return { toggleSettings };
 }

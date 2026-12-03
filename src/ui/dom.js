@@ -2,6 +2,23 @@
  * Small DOM helpers shared by the UI modules.
  */
 
+/**
+ * Create an element. Text is set with textContent and attributes with setAttribute, so data is
+ * never parsed as HTML.
+ * @param {string} tag
+ * @param {{ className?: string, text?: string|number, attrs?: Record<string, string> }} [props]
+ * @param {Node[]} [children]
+ * @returns {HTMLElement}
+ */
+export function el(tag, { className, text, attrs = {} } = {}, children = []) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+    if (text !== undefined) node.textContent = String(text);
+    node.append(...children);
+    return node;
+}
+
 /** Overlays that, while open, stop clicks from reaching the board. */
 const BLOCKING_OVERLAYS = ['settings-overlay', 'goals-overlay', 'colors-overlay', 'effects-overlay', 'sounds-overlay', 'reset-confirm'];
 

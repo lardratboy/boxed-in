@@ -122,17 +122,17 @@ export class RetroSoundManager {
     goalDiscovered() { this.play('goalDiscovered'); }
 
     /**
-     * Preview — always plays (bypasses toggle and the master switch), used by the Sounds
-     * panel. The bypass only lasts for this call, so notes a recipe schedules for later
-     * still obey the master switch (as in the original).
+     * Preview: always plays the whole sound, bypassing its toggle and the master switch; used by
+     * the Sounds panel. The recipe plays on a stand-in for this manager whose own master switch
+     * is on, so notes it schedules for later play too. (The original turned the real switch on
+     * only for the call, so with sound off later notes stayed silent; fixed in 2.3.)
      * @param {string} name
      */
     preview(name) {
-        const wasEnabled = this.enabled;
-        this.enabled = true;
         this.resume();
         const def = SOUNDS_BY_KEY[name];
-        if (def) def.play(this, ...def.previewArgs);
-        this.enabled = wasEnabled;
+        if (!def) return;
+        const voice = Object.create(this, { enabled: { value: true } });
+        def.play(voice, ...def.previewArgs);
     }
 }

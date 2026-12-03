@@ -1,8 +1,14 @@
 /**
  * The replay system: the move log of live play, and replay mode, which steps back and forth
  * through the logged board states, animates logged moves, and can fork a new game from any of
- * them ("Play from here"). Moved from the original, code unchanged; it owns its timers and
- * emits REPLAY_* events (game/events.js) where the original wrote to the DOM.
+ * them ("Play from here"). Moved from the original; it owns its timers and emits REPLAY_*
+ * events (game/events.js) where the original wrote to the DOM.
+ *
+ * Unlike the original (fixed in 2.3), jumping, leaving or forking during an animated move first
+ * stops that move (stopAnimation): its pending swap never runs and its chain is cancelled, so it
+ * can no longer finish on another board or step the index past the last board state. Leaving
+ * replay also resets the auto-play button. A replay imported while a live chain is resolving
+ * opens when that chain ends (the original opened it at once, and the live chain ran on).
  *
  * The move log is part of players' saved data and of exported replay files: its shape and key
  * order ({ seed, settings, moves, snapshots, scores, rngStates, maxWindow }) must not change.
@@ -29,12 +35,13 @@ export class Replay {
     /**
      * @param {{ board: import('../core/board.js').Board, state: import('./game-state.js').GameState,
      *           events: import('./events.js').Emitter, swap: (a: any, b: any) => void,
-     *           save?: (log: MoveLog) => void, schedule?: (fn: () => void, ms: number) => void }} deps
-     *   swap runs a move through the turn flow; save stores the move log after each live turn;
-     *   schedule defaults to setTimeout (tests pass a manual clock).
+     *           cancelTurn?: () => void, save?: (log: MoveLog) => void,
+     *           schedule?: (fn: () => void, ms: number) => void }} deps
+     *   swap runs a move through the turn flow and cancelTurn abandons it (Turn.cancel); save stores
+     *   the move log after each live turn; schedule defaults to setTimeout (tests pass a manual clock).
      */
-    constructor({ board, state, events, swap, save = () => {}, schedule = (fn, ms) => setTimeout(fn, ms) }) {
-        Object.assign(this, { board, state, events, swap, save, schedule });
+    constructor({ board, state, events, swap, cancelTurn = () => {}, save = () => {}, schedule = (fn, ms) => setTimeout(fn, ms) }) {
+        Object.assign(this, { board, state, events, swap, cancelTurn, save, schedule });
         /** @type {MoveLog} the live game's log (key order is part of the saved format) */
         this.log = { seed: null, settings: {}, moves: [], snapshots: [], scores: [], rngStates: [], maxWindow: MAX_WINDOW };
         this.active = false;       // replay mode
@@ -47,6 +54,10 @@ export class Replay {
         this.coefficient = 1;      // playback speed
         this.savedGameSpeed = null;
         this.speedIndex = DEFAULT_SPEED_INDEX;
+        /** @type {{ cubes: object[] }|null} the animated move under way (its swap may be pending) */
+        this.animation = null;
+        /** @type {MoveLog|null} a replay imported during a live chain, opened when it ends */
+        this.pendingLoad = null;
     }
 
     /** Record live play: moves on SWAP, board states on CHAIN_END; drive animated replay. */
@@ -60,7 +71,10 @@ export class Replay {
             if (interacted && !replaying) { this.recordSnapshot(); this.save(this.log); }
             // Notify animated replay that chain is done
             if (replaying) this.onChainComplete();
+            else if (this.pendingLoad) { const data = this.pendingLoad; this.pendingLoad = null; this.load(data); }
         });
+        // A new game cancelled the live chain: drop an import waiting for it.
+        this.events.on(EVENTS.CHAIN_CANCEL, ({ replaying }) => { if (!replaying) this.pendingLoad = null; });
     }
 
     // ---- Move log ----
@@ -110,7 +124,8 @@ export class Replay {
     }
 
     /**
-     * Replay an imported file, from its first move. Returns false if the file is not a replay.
+     * Replay an imported file, from its first move (once a live chain under way has ended).
+     * Returns false if the file is not a replay.
      * @param {MoveLog} data
      */
     load(data) {
@@ -118,6 +133,7 @@ export class Replay {
             console.warn('Invalid replay file');
             return false;
         }
+        if (!this.active && this.state.isProcessing) { this.pendingLoad = data; return true; }
         // Exit current replay if active
         if (this.active) this.exit();
         // Save live state and enter replay with imported data
@@ -154,6 +170,7 @@ export class Replay {
     /** Leave replay and play on from the board shown, forking the log there. */
     playFromHere() {
         if (!this.active || !this.data) return;
+        this.stopAnimation(); // fork at the board shown, before any move under way
         const data = this.data, i = this.index, log = this.log;
         // Restore board at this point
         this.board.restoreSnapshot(data.snapshots[i]);
@@ -178,18 +195,33 @@ export class Replay {
         this.state.hasUserInteracted = true;
     }
 
-    /** Stop auto-play and any animated move, and put the game speed back. */
+    /** Stop auto-play (resetting its button) and any animated move. */
     endPlayback() {
+        this.stopAnimation();
         this.autoPlaying = false;
-        if (this.state.replayAnimating && this.savedGameSpeed !== null) { this.state.gameSpeed = this.savedGameSpeed; this.savedGameSpeed = null; }
-        this.state.replayAnimating = false;
+        this.emitAutoPlay();
         this.data = null;
+    }
+
+    /**
+     * Stop the animated move under way, if any: its pending swap won't run, its chain is cancelled
+     * (no CHAIN_END, so the index stays on the board before the move), and the game speed is restored.
+     */
+    stopAnimation() {
+        const animation = this.animation;
+        this.animation = null;
+        if (!this.state.replayAnimating) return;
+        animation?.cubes.forEach(c => { c.isSelected = false; });
+        this.cancelTurn();
+        if (this.savedGameSpeed !== null) { this.state.gameSpeed = this.savedGameSpeed; this.savedGameSpeed = null; }
+        this.state.replayAnimating = false;
     }
 
     // ---- Stepping through board states ----
 
     jump(index) {
         if (!this.data) return;
+        this.stopAnimation();
         this.index = Math.max(0, Math.min(this.data.snapshots.length - 1, index));
         this.board.restoreSnapshot(this.data.snapshots[this.index]);
         this.emitPosition();
@@ -201,7 +233,10 @@ export class Replay {
 
     step(delta) {
         const newIndex = this.index + delta;
-        if (newIndex < 0 || newIndex >= this.data.snapshots.length) return;
+        if (newIndex < 0 || newIndex >= this.data.snapshots.length) {
+            if (this.state.replayAnimating) this.jump(this.index); // stop the move, stay on this board
+            return;
+        }
         this.jump(newIndex);
         // Highlight the move that led to this state
         if (delta > 0 && this.index > 0) this.highlightMove(this.index);
@@ -258,8 +293,11 @@ export class Replay {
         // Highlight the cubes about to swap
         cube1.isSelected = true;
         cube2.isSelected = true;
-        // Brief pause to show selection, then execute swap
+        const animation = { cubes: [cube1, cube2] };
+        this.animation = animation;
+        // Brief pause to show selection, then execute swap (unless the move was stopped)
         this.schedule(() => {
+            if (this.animation !== animation) return;
             cube1.isSelected = false;
             cube2.isSelected = false;
             this.swap(cube1, cube2);
@@ -267,6 +305,8 @@ export class Replay {
     }
 
     onChainComplete() {
+        if (!this.animation) return; // not our move (stopped moves are cancelled, so never get here)
+        this.animation = null;
         this.state.replayAnimating = false;
         if (this.savedGameSpeed !== null) { this.state.gameSpeed = this.savedGameSpeed; this.savedGameSpeed = null; }
         this.index++;
@@ -318,13 +358,18 @@ export class Replay {
     playFromHereButton() { if (this.active) this.playFromHere(); }
     close() { this.autoPlaying = false; this.exit(); }
 
+    /** Whether there is a log with at least one move to export. */
+    canExport() {
+        const data = this.active ? this.data : this.log;
+        return !!data && data.snapshots.length >= 2;
+    }
+
     /** The log to export: the one being replayed, or the live one. Null if it has no moves. */
     exportData() {
-        const data = this.active ? this.data : this.log;
-        if (!data || data.snapshots.length < 2) {
+        if (!this.canExport()) {
             console.log('No replay data to export');
             return null;
         }
-        return data;
+        return this.active ? this.data : this.log;
     }
 }
