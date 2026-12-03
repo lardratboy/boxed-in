@@ -71,12 +71,16 @@ function pair(opts = {}) {
   return { original, ours };
 }
 
-/** Every way the game calls the synth. */
+/** Sounds added since 0.9: the original has no recipe for them. */
+const SOUNDS_ADDED = ['record'];
+const SOUND_DEFS_09 = SOUND_DEFS.filter((d) => !SOUNDS_ADDED.includes(d.key));
+
+/** Every way the game calls the synth for 0.9's sounds. */
 const CALLS = [
   ...['click', 'swap', 'match', 'lineClear', 'boxedIn', 'smartMove', 'invalidSwap', 'goalDiscovered'].map((m) => [m]),
   ...[0, 1, 2, 3, 7, 12].map((level) => ['combo', level]),
   ...[[], [0, 0], [30, 1], [90, 7], [120, 9]].map((args) => ['explode', ...args]),
-  ...SOUND_DEFS.map((d) => ['preview', d.key]),
+  ...SOUND_DEFS_09.map((d) => ['preview', d.key]),
   ['preview', 'nope'],
 ];
 
@@ -90,7 +94,7 @@ describe('RetroSoundManager matches the original (differential)', () => {
   const setups = {
     'all on': () => {},
     'master switch off': (s) => s.setEnabled(false),
-    'every toggle off': (s) => SOUND_DEFS.forEach((d) => { s.toggles[d.key] = false; }),
+    'every toggle off': (s) => SOUND_DEFS_09.forEach((d) => { s.toggles[d.key] = false; }),
     'only explode and combo off': (s) => { s.toggles.explode = false; s.toggles.combo = false; },
   };
   for (const [ctxState, extra] of [['running', {}], ['suspended', { state: 'suspended' }]]) {
@@ -158,9 +162,11 @@ describe('RetroSoundManager matches the original (differential)', () => {
 });
 
 describe('sound definitions', () => {
-  it('list the same sounds, settings keys and labels as the original, in panel order', () => {
+  it('list the same sounds, settings keys and labels as the original, in panel order, then the ones added since', () => {
     const original = loadOriginalConst('soundDefs');
-    expect(SOUND_DEFS.map(({ key, settingsKey, label }) => ({ key, settingsKey, label }))).toEqual(original);
+    expect(SOUND_DEFS_09.map(({ key, settingsKey, label }) => ({ key, settingsKey, label }))).toEqual(original);
+    expect(SOUND_DEFS.slice(original.length).map((d) => d.key)).toEqual(SOUNDS_ADDED);
+    expect(SOUND_DEFS.find((d) => d.key === 'record')).toMatchObject({ settingsKey: 'sndRecord', label: 'New Record' });
   });
 
   it('each have a settings default, so a fresh install has every sound on', () => {
@@ -177,6 +183,28 @@ describe('sound definitions', () => {
     synth.loadSettings((k) => saved[k]);
     expect(synth.enabled).toBe(false);
     expect(Object.keys(synth.toggles).filter((k) => !synth.toggles[k])).toEqual(['match', 'boxedIn']);
+  });
+});
+
+describe('the New Record sound (2.7)', () => {
+  it('plays a fanfare of rising notes, unless its toggle or the master switch is off', () => {
+    const play = (setup) => {
+      const { ours } = pair();
+      setup(ours.synth);
+      ours.synth.record();
+      ours.clock.runAll();
+      return ours.log.filter((e) => e[2] === 'frequency.setValueAtTime').map((e) => e[3]);
+    };
+    expect(play(() => {})).toEqual([523, 659, 784, 1047, 1047, 1319, 1568]);
+    expect(play((s) => { s.toggles.record = false; })).toEqual([]);
+    expect(play((s) => s.setEnabled(false))).toEqual([]);
+  });
+
+  it('is on for a 0.9 save, which has no sndRecord', () => {
+    const synth = new RetroSoundManager({ AudioContextClass: null });
+    const settings = new SettingsManager(memoryStorage({ boxedIn_settings: JSON.stringify({ soundEnabled: true, sndMatch: false }) }));
+    synth.loadSettings((k) => settings.get(k));
+    expect(synth.toggles.record).toBe(true);
   });
 });
 

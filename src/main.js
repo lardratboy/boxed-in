@@ -26,6 +26,7 @@ import { isOverlayOpen } from './ui/dom.js';
 import { Hud, connectHud } from './ui/hud.js';
 import { BonusPopups, connectBonuses } from './ui/bonus.js';
 import { ShapeToast } from './ui/toast.js';
+import { RecordCelebration } from './ui/records.js';
 import { Picker, connectInput } from './ui/input.js';
 import { connectKeyboard } from './ui/keyboard.js';
 import { connectReplayBar } from './ui/replay-bar.js';
@@ -51,6 +52,8 @@ progress.onDiscover = key => toast.queueAward(key);
 const settings = new SettingsManager();
 // Read live by the render modules created next, and changed by the Effects panel.
 const effects = loadEffects(settings);
+const celebration = new RecordCelebration({ effects, sound });
+progress.onRecord = records => celebration.show(records);
 
 // ---- three.js stage (created in the original's order, so the scene's children keep theirs) ----
 const { scene, camera, renderer } = createStage({

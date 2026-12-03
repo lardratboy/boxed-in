@@ -34,6 +34,8 @@ export class Turn {
         this.schedule = schedule;
         /** Bumped by cancel(); a timer runs only if no cancel came since it was scheduled. */
         this.generation = 0;
+        /** Points the current move has scored so far: its bonuses, then its chain score. */
+        this.movePoints = 0;
     }
 
     /** Schedule `fn` for this turn: it does nothing if the turn is cancelled first. */
@@ -89,6 +91,7 @@ export class Turn {
 
         state.isProcessing = true;
         state.comboLevel = 0; state.comboCubesTotal = 0;
+        this.movePoints = 0;
         events.emit(EVENTS.SWAP, { c1, c2, ...this.context() });
 
         this.board.swap(c1, c2);
@@ -154,6 +157,7 @@ export class Turn {
         }
         for (const bonus of bonuses) {
             state.addScore(bonus.points);
+            this.movePoints += bonus.points;
             events.emit(EVENTS.BONUS, { ...bonus, ...this.context() });
         }
 
@@ -177,11 +181,13 @@ export class Turn {
             if (state.hasUserInteracted) {
                 points = chainPoints(cubesCleared, state.comboLevel);
                 state.addScore(points);
+                this.movePoints += points;
             }
             state.comboCubesTotal = 0;
         }
         events.emit(EVENTS.CHAIN_END, {
-            comboLevel: state.comboLevel, cubesCleared, points, score: state.score, ...this.context(),
+            comboLevel: state.comboLevel, cubesCleared, points, movePoints: this.movePoints, score: state.score,
+            ...this.context(),
         });
     }
 }

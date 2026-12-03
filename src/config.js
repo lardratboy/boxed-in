@@ -59,3 +59,11 @@ export const COLLECTION = {
     toastMaxWaiting: 2, // ...and so does every new family while this many toasts already wait their turn
     pageSize: 48,       // Collection cards rendered at a time; more render as the list scrolls
 };
+
+/** Personal records (2.7): the best single move by points, by chain length and by cubes cleared. */
+export const RECORDS = {
+    // A beaten record is celebrated only once the record it beats is at least this, so the first
+    // moves of a new player, which set every record, pass quietly. maxCombo's is the combo teaser's.
+    celebrateFrom: { bestMovePoints: 200, maxCombo: 3, bestMoveCubes: 15 },
+    showMs: 3000,       // how long the celebration stays on screen (real time, like the toasts)
+};

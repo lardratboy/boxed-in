@@ -13,3 +13,4 @@
 @import './replay.css';
 @import './debug.css';
 @import './help.css'; /* 2.6; its rules only select its own elements */
+@import './records.css'; /* 2.7; its rules only select its own elements */

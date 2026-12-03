@@ -120,6 +120,7 @@ export class RetroSoundManager {
     smartMove() { this.play('smartMove'); }
     invalidSwap() { this.play('invalidSwap'); }
     goalDiscovered() { this.play('goalDiscovered'); }
+    record() { this.play('record'); }
 
     /**
      * Preview: always plays the whole sound, bypassing its toggle and the master switch; used by

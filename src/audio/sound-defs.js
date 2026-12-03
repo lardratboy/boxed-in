@@ -2,7 +2,7 @@
  * Every sound effect: its key, the settings key of its on/off toggle, its Sounds panel
  * label, and its recipe. Recipes are the original RetroSoundManager._<key> methods,
  * moved verbatim with `this` as the `s` parameter and setTimeout as s.schedule.
- * Panel order is array order.
+ * Panel order is array order. Added since 0.9: record (2.7).
  *
  * @typedef {import('./sound-manager.js').RetroSoundManager} Synth
  * @typedef {{ key: string, settingsKey: string, label: string,
@@ -71,6 +71,15 @@ export const SOUND_DEFS = [
         play(s) {
             [659, 784, 988].forEach((f, i) => s.schedule(() => s.playTone(f, 0.15, 'sine', 0.1), i * 100));
             s.schedule(() => s.playTone(1319, 0.3, 'triangle', 0.12), 300);
+        },
+    },
+    {
+        // A personal record (2.7): a rising fanfare that lands on a bright chord.
+        key: 'record', settingsKey: 'sndRecord', label: 'New Record', previewArgs: [],
+        play(s) {
+            [523, 659, 784].forEach((f, i) => s.schedule(() => s.playTone(f, 0.1, 'square', 0.08), i * 90));
+            s.schedule(() => s.playTone(1047, 0.25, 'square', 0.1), 270);
+            s.schedule(() => s.playChord([1047, 1319, 1568], 0.6, 'triangle', 0.08), 450);
         },
     },
 ];

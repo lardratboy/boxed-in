@@ -89,7 +89,7 @@ src/
     turn.js                swap → match → clear → gravity → repeat (owns the timers)
     replay.js              move log, replay mode, animated replay, loading an imported replay
     new-game.js            seed from the clock, deal the board, start the replay log
-  persistence/             storage.js, settings.js, colors.js, progress.js (stats and awards),
+  persistence/             storage.js, settings.js, colors.js, progress.js (stats, awards and personal records),
                            families.js (the shape-family Collection, boxedIn_families),
                            track-progress.js (records live play from turn events), replay-log.js (saves the move log)
   audio/                   sound-manager.js (synth), sound-defs.js (each sound's recipe + toggle),
@@ -100,10 +100,11 @@ src/
                            shape-drawing.js and collection-cards.js (the Collection's family cards),
                            replay-bar.js (also the export download and import file picker),
                            how-to-play.js (the how-to-play screen's text, as data, from the rules in play),
+                           records.js (the personal-record celebration),
                            panels/{settings,effects,sounds,colors,collection,reset,how-to-play}.js
                            (panels/context.js types the context every panel setup takes)
-  styles/                  CSS split by UI area, in the original's order so the cascade is unchanged (help.css,
-                           added in 2.6, comes last and selects only its own elements)
+  styles/                  CSS split by UI area, in the original's order so the cascade is unchanged (help.css and
+                           records.css, added in 2.6 and 2.7, come last and select only their own elements)
   dev/test-hook.js         window.__boxedIn for the e2e tests (dev builds only)
 tests/
   unit/                    Vitest tests: core/, plus differential tests of game/, persistence/, audio/,
@@ -172,6 +173,8 @@ Commands (run `npx playwright install chromium` once per machine):
   visit and for a 0.9 save, keeps clicks off the board, closes every way without a click reaching the board, and follows
   the rules in play. The screen opens at load until `howToPlaySeen` is set, so every other test that writes
   `boxedIn_settings` sets it (`HELP_SEEN` in `tests/e2e/driver.js`; `prepareGame` does it).
+  `records.spec.js` (game only) checks the 2.7 personal records: the celebration card and fanfare, Text Popups off,
+  the records in the Collection's stats, and a 0.9 save's records.
   The two tours and saved-data's Collection compare with `tests/fixtures/golden/<name>.json` (`tests/e2e/golden.js`). `REFERENCE=original` plays the
   same tour on the original instead, and `UPDATE_GOLDEN=1` re-records from the game.
 - `npm run fixtures:capture`: re-capture `tests/fixtures/golden/seed-*.json` from the game (about 3 min), only for a deliberate

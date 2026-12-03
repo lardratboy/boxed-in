@@ -76,11 +76,15 @@ export function renderCollection({ progress, families, colorOf }, view) {
     const s = progress.data.stats;
     const awards = progress.data.shapes;
     const stat = (label, value) => el('div', { className: 'stat-item' }, [`${label}: `, el('span', { text: value })]);
+    // A record a 0.9 save never kept shows as a dash until a move sets it.
+    const record = (value, text) => (value ? text(value) : '—');
     document.getElementById('goals-stats').replaceChildren(
         stat('Lifetime Score', (s.lifetimeScore || 0).toLocaleString()),
         stat('Cubes Cleared', s.totalCubesCleared.toLocaleString()),
         stat('Total Matches', s.totalMatches.toLocaleString()),
         stat('Best Combo', `${s.maxCombo}×`),
+        stat('Best Move', record(s.bestMovePoints, v => `${v.toLocaleString()} pts`)),
+        stat('Most Cubes in a Move', record(s.bestMoveCubes, v => v.toLocaleString())),
         stat('BOXED IN', s.boxedInBonuses),
         stat('Triple Threats', s.tripleThreats || 0),
         stat('Smart Moves', s.smartMoves || 0),

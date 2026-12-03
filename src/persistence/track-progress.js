@@ -1,13 +1,14 @@
 /**
  * Progress tracking: records live play (clicked, not a replay) into the lifetime stats,
  * awards and shape families by listening to turn events. Mirrors the original
- * processMatches's goalsManager calls, plus the families (2.4).
+ * processMatches's goalsManager calls, plus the families (2.4) and the personal records (2.7).
  *
  * Subscribe this after the combo HUD (on CHAIN_END the HUD reads the previous best
  * combo before updateMaxCombo raises it) and after audio/game-sounds.js (a discovered
  * shape's jingle follows the match sound).
  */
 import { EVENTS } from '../game/events.js';
+import { celebrates } from './progress.js';
 
 /**
  * @param {import('../game/events.js').Emitter} events
@@ -34,13 +35,19 @@ export function trackProgress(events, progress, families) {
         else if (e.type === 'panelClear') progress.recordPanelClear();
     });
 
+    // The move's records are read before they are raised, then saved with the lifetime score.
     events.on(EVENTS.CHAIN_END, (e) => {
         if (!live(e)) return;
+        const move = { points: e.movePoints, chain: e.comboLevel, cubes: e.cubesCleared };
+        const beaten = e.cubesCleared > 0 ? progress.beatenRecords(move) : [];
         progress.updateMaxCombo(e.comboLevel);
         if (e.cubesCleared > 0) {
+            progress.updateMoveRecords(move);
             progress.data.stats.lifetimeScore = e.score;
             progress.save();
         }
+        const celebrated = beaten.filter(celebrates);
+        if (celebrated.length) progress.onRecord(celebrated);
     });
 
     // A live chain cancelled by a new game keeps the bonuses it scored: save the score.

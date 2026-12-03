@@ -132,7 +132,7 @@ Decisions (planned with the user on 2026-12-02):
       - Covers selecting and swapping (including across the edges where walls meet), matching N or more, chains, the bonuses, and
         the Collection.
       - Works with mouse and touch, and stays out of the way of play.
-- [ ] **2.7 Personal records.**
+- [x] **2.7 Personal records.**
       - Track the best single move by points, the longest chain (the existing `maxCombo`) and the most cubes cleared in one move.
       - New fields in `boxedIn_goals` stats get defaults, so saves from 0.9 load unchanged.
       - Beating a record shows a celebration popup and sound, with the existing combo-record teaser as the model.
@@ -173,8 +173,10 @@ Ideas for after 1.0:
 - `ui-parity`'s toast list can differ under load: a new family gets its own toast or joins "+N new shapes" depending on how
   many toasts still wait (`COLLECTION.toastMaxWaiting`), and toasts run on real timers. It failed once in 2.6's full e2e run
   (102 of 103 passed) and passed alone. Drive the toast queue from the test's clock, or compare toasts as a set of finds.
-- The Collection panel's stats (11 rows of 2) take about half the panel on a short window (1280×800 shows two rows of cards).
-  Consider folding them away or moving them to their own tab (found in 2.4; for 2.12 tablet polish).
+- The Collection panel's stats (13 items in 2 columns since 2.7) take about half the panel on a short window (1280×800 shows
+  two rows of cards). Consider folding them away or moving them to their own tab (found in 2.4; for 2.12 tablet polish).
+- On a short desktop window (1280×800) the NEW RECORD card covers the top cubes of the walls for its 3 s. It lets clicks
+  through, but on a short screen it could sit beside the board instead (found in 2.7; for 2.12).
 
 ## Decision log
 
@@ -603,3 +605,40 @@ Ideas for after 1.0:
   - Mutation check, each caught: a click outside the panel reaching the board, closing without recording it, the screen not
     blocking the board (caught once the panel-click test clicked over a cube; at first it clicked an empty spot), opening at
     every load, and a title that ignores the match size.
+- 2026-12-03 (2.7): **Personal records.** Three records, each the best single live move by one measure:
+  - **Best move** by points: everything the move scored, its bonuses plus its chain score. The turn flow now reports it as
+    `movePoints` on `CHAIN_END`. New stat `bestMovePoints`.
+  - **Best combo**, the longest chain: the existing `maxCombo`, still raised by `updateMaxCombo` as in 0.9.
+  - **Most cubes** cleared in one move: new stat `bestMoveCubes`.
+
+  The two new stats are added to `boxedIn_goals` with default 0. A 0.9 save never kept its best move, so its points and cubes
+  records start at 0, and the Collection shows them as "—" until a move sets them. Moves before the first click and replayed
+  moves set no record. Nothing about scoring, the board or the RNG changes.
+- 2026-12-03 (2.7): **Celebration.** A move that beats records shows a "🏆 NEW RECORD" card under the HUD, with one line per
+  record and how much it beat it by (like the combo teaser's "new record +N", which still shows during the chain). It stays 3 s
+  (real time), and the new New Record fanfare plays (Sounds panel; saved as `sndRecord`, default on, so 0.9 saves get it on).
+  - **Not every record is celebrated.** A new player's first moves set every record from 0, so a record is celebrated only
+    once the value it beats is at least 200 points, a combo of 3 (the teaser's threshold) or 15 cubes (`RECORDS.celebrateFrom`
+    in `config.js`). Smaller records are kept quietly.
+  - Text Popups off hides the card; the fanfare has its own toggle.
+  - The Collection's stats list Best Move and Most Cubes in a Move beside Best Combo, and the how-to-play screen's last
+    section mentions the records.
+  - Checked by eye at 1280×800 and on an iPad viewport (834×1194). See the Backlog for the card on short windows.
+- 2026-12-03 (2.7): Tests.
+  - Fixtures re-captured: the only change in all three files is the two new stats in each case's final progress. For all 81
+    cases, `bestMovePoints` equals the largest per-move score difference in the fixture's own steps.
+  - `saved-data` (planned in 2.1 as converted in this step): what loading a 0.9 save shows in the Collection, stats included,
+    was already compared with `saved-data.json` since 2.4; it gains the two record rows. The Sounds panel is now compared row by
+    row: the original's rows, then New Record, on.
+  - Differential tests: the turn test leaves the two new stats out (its log of progress calls, `updateMaxCombo` and `save`, is
+    unchanged), the progress test adds them to the original's stats, and the sound and settings tests list New Record and
+    `sndRecord` as added since 0.9.
+  - New `tests/unit/records.test.js`: `movePoints` is the score the move added, records are the best of every live move and saved
+    with the lifetime score, ties do not count, and what is celebrated, against a model over 150 moves. New
+    `tests/e2e/records.spec.js` (game only): the card and fanfare in the page, Text Popups off, the Collection's records, a 0.9
+    save. `smoke-game` expects the new sound row. `ui-tour.json` re-recorded: the changes are the two stats in saved progress,
+    `sndRecord` in saved settings, the New Record row and the two stat rows; game state, popups, toasts and notes are unchanged
+    (the tour's records start at 0, so none is celebrated). `replay-tour.json` is unchanged.
+  - Mutation check, each caught: records read after they are raised (1 unit test fails), the chain score left out of
+    `movePoints` (82: all 81 headless parity cases and a records test), the celebration threshold off by one (2), and
+    Best Move showing the cubes record (`records.spec`).
