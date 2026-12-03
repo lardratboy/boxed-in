@@ -6,7 +6,7 @@
   ],
   "result": {
     "list": "×9\nLine (3)\nL\nR\nF\n⤴\n×2\nLine (4)\nL\nR\nF\n⤴\n×2\nT-Shape\nL\nR\nF\n⤴\n×1\nS-Shape\nL\nR\nF\n⤴\n×1\nL-Shape\nL\nR\nF\n⤴",
-    "stats": "Lifetime Score: 2,221\nCubes Cleared: 116\nTotal Matches: 35\nBest Combo: 9×\nBOXED IN: 1\nTriple Threats: 2\nSmart Moves: 0\nLine Clears: 1\nPanel Clears: 0\nBridges: 19\nTrifectas: 1",
+    "stats": "Lifetime Score: 2,221\nCubes Cleared: 116\nTotal Matches: 35\nBest Combo: 9×\nBest Move: —\nMost Cubes in a Move: —\nBOXED IN: 1\nTriple Threats: 2\nSmart Moves: 0\nLine Clears: 1\nPanel Clears: 0\nBridges: 19\nTrifectas: 1",
     "summary": "5 shapes · 🌈 0 · 🔄 0 · 🧱 0",
     "families": {"0,0|0,1|0,2":{"n":9,"b":0,"d":0},"0,0|0,1|0,2|0,3":{"n":2,"b":0,"d":1},"0,0|0,1|1,1|1,2":{"n":1,"b":0,"d":2},"0,0|0,1|0,2|1,1":{"n":2,"b":0,"d":3},"0,0|0,1|0,2|1,0":{"n":1,"b":0,"d":4}}
   }

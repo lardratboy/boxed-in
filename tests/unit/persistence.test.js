@@ -50,7 +50,7 @@ describe('storage keys', () => {
 });
 
 /** Settings added since 0.9, with their defaults. The original knows nothing of them. */
-const SETTINGS_ADDED = { howToPlaySeen: false };
+const SETTINGS_ADDED = { howToPlaySeen: false, sndRecord: true };
 const without09 = (data) => Object.fromEntries(Object.entries(data).filter(([k]) => !(k in SETTINGS_ADDED)));
 
 describe('SettingsManager loads what the original loads', () => {
@@ -166,6 +166,14 @@ const GROUPS = [
   [left(0, 0), right(0, 0), floor(0, 0)],                            // trifecta
 ];
 const AWARD_KEYS = ['bridge', 'trifecta', 'panel-clear'];
+/** Stats added since 0.9, with their defaults: the personal records (2.7). The original knows nothing of them. */
+const STATS_ADDED = { bestMovePoints: 0, bestMoveCubes: 0 };
+/** Saved progress JSON without the stats added since 0.9 (they come last, so the rest keeps its order). */
+const withoutStatsAdded = (json) => {
+  const data = JSON.parse(json);
+  for (const k of Object.keys(STATS_ADDED)) delete data.stats[k];
+  return JSON.stringify(data);
+};
 
 describe('Progress loads what the original loads', () => {
   const full = (() => {
@@ -184,13 +192,18 @@ describe('Progress loads what the original loads', () => {
     'corrupt JSON': '{"shapes"',
   };
   // Since 2.4 the defaults hold only the awards: a missing 0.9 named shape is no longer added.
-  it.each(Object.entries(cases))('%s, apart from the named shapes it lacks', (_, saved) => {
+  // Since 2.7 every save gets the personal records the original does not have, at 0.
+  it.each(Object.entries(cases))('%s, apart from the named shapes it lacks and the records it never kept', (_, saved) => {
     const k = STORAGE_KEYS.progress;
     const ours = Ours.Progress(store(k, saved)).data, theirs = Original.Progress(store(k, saved)).data;
     let savedShapes;
     try { savedShapes = JSON.parse(saved).shapes; } catch { /* nothing saved, or corrupt: defaults */ }
     const keep = new Set([...AWARD_KEYS, ...Object.keys(savedShapes ?? {})]);
-    const expected = { ...theirs, shapes: Object.fromEntries(Object.entries(theirs.shapes).filter(([key]) => keep.has(key))) };
+    const expected = {
+      ...theirs,
+      shapes: Object.fromEntries(Object.entries(theirs.shapes).filter(([key]) => keep.has(key))),
+      stats: { ...theirs.stats, ...STATS_ADDED },
+    };
     expect(ours).toEqual(expected);
   });
 
@@ -203,8 +216,8 @@ describe('Progress loads what the original loads', () => {
   });
 });
 
-describe('Progress records what the original records, apart from matches (2.4)', () => {
-  it('for a random sequence of 400 events, with identical saved JSON after each', () => {
+describe('Progress records what the original records, apart from matches (2.4) and the records (2.7)', () => {
+  it('for a random sequence of 400 events, with identical saved JSON (but the records) after each', () => {
     const a = memoryStorage(), b = memoryStorage();
     const foundOurs = [], foundTheirs = [];
     const ours = Ours.Progress(a, foundOurs), theirs = Original.Progress(b, foundTheirs);
@@ -224,9 +237,9 @@ describe('Progress records what the original records, apart from matches (2.4)',
       event(ours);
       rng.setState(state); // same random arguments for the original
       event(theirs);
-      expect(a.getItem(STORAGE_KEYS.progress)).toBe(b.getItem(STORAGE_KEYS.progress));
+      expect(withoutStatsAdded(a.getItem(STORAGE_KEYS.progress))).toBe(b.getItem(STORAGE_KEYS.progress));
     }
-    expect(ours.data).toEqual(theirs.data);
+    expect(ours.data).toEqual({ ...theirs.data, stats: { ...theirs.data.stats, ...STATS_ADDED } });
     expect(foundOurs).toEqual(foundTheirs);
     expect(foundOurs).toEqual(['panel-clear']);
   });

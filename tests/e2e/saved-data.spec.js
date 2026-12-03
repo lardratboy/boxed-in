@@ -11,8 +11,10 @@ import { reference } from './golden.js';
  * and the refactored game and require that everything the player sees from it is the same.
  *
  * Except the Collection: since 2.4 the game shows the families its 0.9 named shapes became,
- * the awards and new stats. What the game shows there is compared with a recording of the
- * game (tests/fixtures/golden/saved-data.json; UPDATE_GOLDEN=1 re-records it, golden.js).
+ * the awards and new stats (and since 2.7 the personal records a 0.9 save never kept). What the
+ * game shows there is compared with a recording of the game (tests/fixtures/golden/saved-data.json;
+ * UPDATE_GOLDEN=1 re-records it, golden.js). And the sounds added since 0.9 (2.7's New Record):
+ * the game lists them after the original's, on, as a save without them loads them.
  *
  * Since 2.5 the original is served with that step's refill fix (ORIGINAL_REFILL_FIX), so it deals
  * and refills like the game: the fixture's moves play out the same, and both pages load the same board.
@@ -100,7 +102,8 @@ async function viewWithSavedData(browser, url, saved) {
   view.effects = await page.locator('#effects-list .effects-button').allInnerTexts();
   await click(page, '#effects-close');
   await click(page, '#settings-sounds-btn');
-  view.sounds = await page.locator('#sounds-list .sound-toggle').allInnerTexts();
+  view.sounds = await page.locator('#sounds-list .sound-row').evaluateAll((rows) => rows.map((r) =>
+    `${r.querySelector('.sound-name').textContent}: ${r.querySelector('.sound-toggle').textContent}`));
   view.errors = errors;
   await context.close();
   return view;
@@ -117,13 +120,14 @@ test('the game loads data saved by the original exactly as the original does', a
   // The saved data really is non-default, so this compares something meaningful.
   expect(original.score).not.toBe('Score: 0');
   expect(original.colors).toContain('#123456');
-  expect(original.sounds).toContain('Off');
+  expect(original.sounds.some((s) => s.endsWith(': Off'))).toBe(true);
   expect(original.collection.list).not.toMatch(/^(\?\?\?\s*)+$/);
   expect(original.errors).toEqual([]);
 
-  const { collection, ...rest } = game;
-  const { collection: originalCollection, ...originalRest } = original;
+  const { collection, sounds, ...rest } = game;
+  const { collection: originalCollection, sounds: originalSounds, ...originalRest } = original;
   expect(rest).toEqual(originalRest);
+  expect(sounds).toEqual([...originalSounds, 'New Record: On']);
 
   // The 0.9 named shapes became families. (With REFERENCE=original there is nothing to compare this with.)
   const expected = await reference('saved-data', collection, async () => collection);

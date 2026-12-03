@@ -129,7 +129,14 @@ const byCategory = (entries) => {
   for (const [cat, ...rest] of entries) (out[cat] ??= []).push(rest);
   return out;
 };
-const progressData = (p) => ({ shapes: Object.fromEntries(Object.entries(p.data.shapes).map(([k, v]) => [k, v.count])), stats: p.data.stats });
+/**
+ * Award counts and stats, apart from the personal records added in 2.7 (bestMovePoints,
+ * bestMoveCubes): the original's turn flow does not keep them (tests/unit/records.test.js does).
+ */
+const progressData = (p) => {
+  const { bestMovePoints, bestMoveCubes, ...stats } = p.data.stats;
+  return { shapes: Object.fromEntries(Object.entries(p.data.shapes).map(([k, v]) => [k, v.count])), stats };
+};
 
 /** Run `action` on both sides, then fire their timers in lockstep, comparing after each. */
 function runBoth(orig, ours, action, label) {

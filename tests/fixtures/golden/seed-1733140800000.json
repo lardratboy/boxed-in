@@ -34,7 +34,9 @@
           "smartMoves": 3,
           "lineClears": 2,
           "panelClears": 0,
-          "lifetimeScore": 14552
+          "lifetimeScore": 14552,
+          "bestMovePoints": 5334,
+          "bestMoveCubes": 152
         },
         "families": {
           "0,0|0,1|0,2|1,0": {"n":21,"b":1048351,"d":0},
@@ -132,7 +134,9 @@
           "smartMoves": 4,
           "lineClears": 2,
           "panelClears": 0,
-          "lifetimeScore": 8901
+          "lifetimeScore": 8901,
+          "bestMovePoints": 3315,
+          "bestMoveCubes": 121
         },
         "families": {
           "0,0|0,1|0,2|1,1": {"n":7,"b":1048335,"d":0},
@@ -225,7 +229,9 @@
           "smartMoves": 6,
           "lineClears": 4,
           "panelClears": 0,
-          "lifetimeScore": 10503
+          "lifetimeScore": 10503,
+          "bestMovePoints": 2811,
+          "bestMoveCubes": 105
         },
         "families": {
           "0,0|0,1|0,2": {"n":46,"b":1048351,"d":0},
@@ -320,7 +326,9 @@
           "smartMoves": 0,
           "lineClears": 2,
           "panelClears": 0,
-          "lifetimeScore": 6146
+          "lifetimeScore": 6146,
+          "bestMovePoints": 1782,
+          "bestMoveCubes": 86
         },
         "families": {
           "0,0|0,1|0,2|1,1": {"n":9,"b":1048351,"d":0},
@@ -423,7 +431,9 @@
           "smartMoves": 0,
           "lineClears": 0,
           "panelClears": 0,
-          "lifetimeScore": 3311
+          "lifetimeScore": 3311,
+          "bestMovePoints": 1396,
+          "bestMoveCubes": 44
         },
         "families": {
           "0,0|0,1|0,2|1,0": {"n":15,"b":1048095,"d":0},
@@ -520,7 +530,9 @@
           "smartMoves": 2,
           "lineClears": 1,
           "panelClears": 0,
-          "lifetimeScore": 5204
+          "lifetimeScore": 5204,
+          "bestMovePoints": 1754,
+          "bestMoveCubes": 72
         },
         "families": {
           "0,0|0,1|0,2|1,1": {"n":18,"b":1048351,"d":0},
@@ -620,7 +632,9 @@
           "smartMoves": 0,
           "lineClears": 4,
           "panelClears": 0,
-          "lifetimeScore": 3671
+          "lifetimeScore": 3671,
+          "bestMovePoints": 794,
+          "bestMoveCubes": 36
         },
         "families": {
           "0,0|0,1|0,2|0,3|1,1": {"n":4,"b":878606,"d":0},
@@ -730,7 +744,9 @@
           "smartMoves": 1,
           "lineClears": 0,
           "panelClears": 0,
-          "lifetimeScore": 1517
+          "lifetimeScore": 1517,
+          "bestMovePoints": 304,
+          "bestMoveCubes": 39
         },
         "families": {
           "0,0|0,1|0,2|1,0|1,2|1,3": {"n":1,"b":524804,"d":0},
@@ -827,7 +843,9 @@
           "smartMoves": 0,
           "lineClears": 3,
           "panelClears": 0,
-          "lifetimeScore": 3728
+          "lifetimeScore": 3728,
+          "bestMovePoints": 813,
+          "bestMoveCubes": 33
         },
         "families": {
           "0,0|0,1|1,1|2,1|2,2": {"n":2,"b":585732,"d":0},
@@ -935,7 +953,9 @@
           "smartMoves": 3,
           "lineClears": 0,
           "panelClears": 0,
-          "lifetimeScore": 2216
+          "lifetimeScore": 2216,
+          "bestMovePoints": 1036,
+          "bestMoveCubes": 74
         },
         "families": {
           "0,0|0,1|1,0": {"n":57,"b":1048383,"d":0},
@@ -1020,7 +1040,9 @@
           "smartMoves": 1,
           "lineClears": 1,
           "panelClears": 0,
-          "lifetimeScore": 1464
+          "lifetimeScore": 1464,
+          "bestMovePoints": 445,
+          "bestMoveCubes": 35
         },
         "families": {
           "0,0|0,1|0,2": {"n":27,"b":1048383,"d":0},
@@ -1106,7 +1128,9 @@
           "smartMoves": 3,
           "lineClears": 2,
           "panelClears": 0,
-          "lifetimeScore": 2863
+          "lifetimeScore": 2863,
+          "bestMovePoints": 504,
+          "bestMoveCubes": 35
         },
         "families": {
           "0,0|0,1|1,0": {"n":47,"b":1048383,"d":0},
@@ -1196,7 +1220,9 @@
           "smartMoves": 0,
           "lineClears": 1,
           "panelClears": 0,
-          "lifetimeScore": 1771
+          "lifetimeScore": 1771,
+          "bestMovePoints": 576,
+          "bestMoveCubes": 50
         },
         "families": {
           "0,0|0,1|0,2|1,1": {"n":10,"b":917310,"d":0},
@@ -1293,7 +1319,9 @@
           "smartMoves": 2,
           "lineClears": 1,
           "panelClears": 0,
-          "lifetimeScore": 978
+          "lifetimeScore": 978,
+          "bestMovePoints": 504,
+          "bestMoveCubes": 38
         },
         "families": {
           "0,0|0,1|0,2|1,1": {"n":7,"b":1030927,"d":0},
@@ -1384,7 +1412,9 @@
           "smartMoves": 1,
           "lineClears": 1,
           "panelClears": 0,
-          "lifetimeScore": 1809
+          "lifetimeScore": 1809,
+          "bestMovePoints": 504,
+          "bestMoveCubes": 26
         },
         "families": {
           "0,0|0,1|0,2|1,0": {"n":18,"b":1031999,"d":0},
@@ -1477,7 +1507,9 @@
           "smartMoves": 0,
           "lineClears": 0,
           "panelClears": 0,
-          "lifetimeScore": 77
+          "lifetimeScore": 77,
+          "bestMovePoints": 22,
+          "bestMoveCubes": 11
         },
         "families": {
           "0,0|0,1|1,1|1,2|2,2": {"n":1,"b":98568,"d":0},
@@ -1563,7 +1595,9 @@
           "smartMoves": 0,
           "lineClears": 1,
           "panelClears": 0,
-          "lifetimeScore": 589
+          "lifetimeScore": 589,
+          "bestMovePoints": 276,
+          "bestMoveCubes": 13
         },
         "families": {
           "0,0|0,1|0,2|0,3|1,1": {"n":2,"b":411666,"d":0},
@@ -1651,7 +1685,9 @@
           "smartMoves": 0,
           "lineClears": 2,
           "panelClears": 0,
-          "lifetimeScore": 923
+          "lifetimeScore": 923,
+          "bestMovePoints": 255,
+          "bestMoveCubes": 16
         },
         "families": {
           "0,0|0,1|1,1|1,2|2,1": {"n":6,"b":881195,"d":0},
@@ -1746,7 +1782,9 @@
           "smartMoves": 1,
           "lineClears": 0,
           "panelClears": 0,
-          "lifetimeScore": 257
+          "lifetimeScore": 257,
+          "bestMovePoints": 70,
+          "bestMoveCubes": 10
         },
         "families": {
           "0,0|0,1|1,0": {"n":24,"b":1048575,"d":0},
@@ -1827,7 +1865,9 @@
           "smartMoves": 0,
           "lineClears": 1,
           "panelClears": 0,
-          "lifetimeScore": 1047
+          "lifetimeScore": 1047,
+          "bestMovePoints": 310,
+          "bestMoveCubes": 25
         },
         "families": {
           "0,0|0,1|0,2": {"n":21,"b":1048511,"d":0},
@@ -1909,7 +1949,9 @@
           "smartMoves": 2,
           "lineClears": 0,
           "panelClears": 0,
-          "lifetimeScore": 753
+          "lifetimeScore": 753,
+          "bestMovePoints": 322,
+          "bestMoveCubes": 23
         },
         "families": {
           "0,0|0,1|1,0": {"n":27,"b":1048575,"d":0},
@@ -1993,7 +2035,9 @@
           "smartMoves": 0,
           "lineClears": 0,
           "panelClears": 0,
-          "lifetimeScore": 25
+          "lifetimeScore": 25,
+          "bestMovePoints": 5,
+          "bestMoveCubes": 5
         },
         "families": {
           "0,0|0,1|1,1|1,2": {"n":1,"b":66880,"d":0},
@@ -2073,7 +2117,9 @@
           "smartMoves": 0,
           "lineClears": 0,
           "panelClears": 0,
-          "lifetimeScore": 115
+          "lifetimeScore": 115,
+          "bestMovePoints": 18,
+          "bestMoveCubes": 9
         },
         "families": {
           "0,0|0,1|0,2|1,1": {"n":6,"b":742868,"d":0},
@@ -2156,7 +2202,9 @@
           "smartMoves": 1,
           "lineClears": 0,
           "panelClears": 0,
-          "lifetimeScore": 778
+          "lifetimeScore": 778,
+          "bestMovePoints": 504,
+          "bestMoveCubes": 11
         },
         "families": {
           "0,0|0,1|1,1|1,2": {"n":18,"b":1048571,"d":0},
@@ -2242,7 +2290,9 @@
           "smartMoves": 0,
           "lineClears": 0,
           "panelClears": 0,
-          "lifetimeScore": 20
+          "lifetimeScore": 20,
+          "bestMovePoints": 5,
+          "bestMoveCubes": 5
         },
         "families": {
           "0,0|0,1|0,2|0,3|1,0": {"n":1,"b":139268,"d":0},
@@ -2323,7 +2373,9 @@
           "smartMoves": 0,
           "lineClears": 0,
           "panelClears": 0,
-          "lifetimeScore": 15
+          "lifetimeScore": 15,
+          "bestMovePoints": 5,
+          "bestMoveCubes": 5
         },
         "families": {
           "0,0|0,1|0,2|0,3|1,0": {"n":1,"b":139268,"d":0},
@@ -2403,7 +2455,9 @@
           "smartMoves": 0,
           "lineClears": 0,
           "panelClears": 0,
-          "lifetimeScore": 638
+          "lifetimeScore": 638,
+          "bestMovePoints": 505,
+          "bestMoveCubes": 6
         },
         "families": {
           "0,0|0,1|1,1|1,2|2,1": {"n":5,"b":741959,"d":0},

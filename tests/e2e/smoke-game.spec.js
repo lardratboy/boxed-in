@@ -78,7 +78,8 @@ for (const [name, url] of Object.entries(PAGES)) {
 
       // Sounds panel.
       await click('#settings-sounds-btn');
-      await expect(page.locator('#sounds-list .sound-row')).toHaveCount(10);
+      // 0.9's ten sounds; the game adds New Record (2.7).
+      await expect(page.locator('#sounds-list .sound-row')).toHaveCount(name === 'game' ? 11 : 10);
       await page.locator('#sounds-list .sound-preview').first().dispatchEvent('click');
       await page.locator('#sounds-list .sound-toggle').first().dispatchEvent('click');
       await click('#sounds-all-off');

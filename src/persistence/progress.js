@@ -6,11 +6,34 @@
  *
  * Saved shape: { shapes: { [awardKey]: { count, firstDate } }, stats: {...},
  * firstPlayed, lastPlayed }. load() fills in any award or stat missing from older saves.
+ * Stats added since 0.9: bestMovePoints and bestMoveCubes (2.7), which with maxCombo are the
+ * personal records. A 0.9 save starts them at 0: its best single move was never kept.
  * A 0.9 save also has the 0.9 named shapes under `shapes`: they are kept as they are,
  * no longer counted (2.4), and read once to seed the families.
  */
+import { RECORDS } from '../config.js';
 import { AWARDS, spanAward } from '../core/awards.js';
 import { STORAGE_KEYS } from './storage.js';
+
+/**
+ * The personal records (2.7): each is the best single move by one measure, saved under its
+ * stats key. Order is the order they are shown in.
+ * @type {{ key: 'bestMovePoints'|'maxCombo'|'bestMoveCubes', of: 'points'|'chain'|'cubes' }[]}
+ */
+export const RECORD_STATS = [
+    { key: 'bestMovePoints', of: 'points' },
+    { key: 'maxCombo', of: 'chain' },
+    { key: 'bestMoveCubes', of: 'cubes' },
+];
+
+/**
+ * @typedef {{ points: number, chain: number, cubes: number }} Move
+ *   what one move scored, how many rounds its chain had, and how many cubes it cleared
+ * @typedef {{ key: string, value: number, previous: number }} BeatenRecord  a record a move beat
+ */
+
+/** Whether beating this record is worth a celebration (RECORDS.celebrateFrom). @param {BeatenRecord} record */
+export const celebrates = (record) => record.previous >= RECORDS.celebrateFrom[record.key];
 
 export class Progress {
     /** @param {Storage} [storage] */
@@ -28,12 +51,19 @@ export class Progress {
      */
     onDiscover(awardKey) {}
 
+    /**
+     * Called when a move beats records worth celebrating (celebrates()). No-op here; the game
+     * overrides it to show the celebration.
+     * @param {BeatenRecord[]} records
+     */
+    onRecord(records) {}
+
     getDefaultData() {
         const shapes = {};
         for (const key of Object.keys(this.awards)) shapes[key] = { count: 0, firstDate: null };
         return {
             shapes,
-            stats: { totalCubesCleared: 0, totalMatches: 0, maxCombo: 0, boxedInBonuses: 0, tripleThreats: 0, smartMoves: 0, lineClears: 0, panelClears: 0, lifetimeScore: 0 },
+            stats: { totalCubesCleared: 0, totalMatches: 0, maxCombo: 0, boxedInBonuses: 0, tripleThreats: 0, smartMoves: 0, lineClears: 0, panelClears: 0, lifetimeScore: 0, bestMovePoints: 0, bestMoveCubes: 0 },
             firstPlayed: new Date().toISOString(),
             lastPlayed: new Date().toISOString()
         };
@@ -105,4 +135,22 @@ export class Progress {
     }
 
     updateMaxCombo(combo) { if (combo > this.data.stats.maxCombo) { this.data.stats.maxCombo = combo; this.save(); } }
+
+    /** The records a move beats, with the values they had before. Changes nothing. @param {Move} move @returns {BeatenRecord[]} */
+    beatenRecords(move) {
+        const stats = this.data.stats;
+        return RECORD_STATS.filter(r => move[r.of] > (stats[r.key] || 0))
+            .map(r => ({ key: r.key, value: move[r.of], previous: stats[r.key] || 0 }));
+    }
+
+    /**
+     * Raise the best move's points and cubes to this move's, where it beat them. Does not save:
+     * the caller saves with the lifetime score. (maxCombo is raised by updateMaxCombo, as in 0.9.)
+     * @param {Move} move
+     */
+    updateMoveRecords(move) {
+        const stats = this.data.stats;
+        stats.bestMovePoints = Math.max(stats.bestMovePoints || 0, move.points);
+        stats.bestMoveCubes = Math.max(stats.bestMoveCubes || 0, move.cubes);
+    }
 }
