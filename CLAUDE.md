@@ -8,7 +8,8 @@ edge, and chain reactions build combos.
 ## Where things are
 
 - `original/boxed-in.html`: the prototype (build 0.9). It is one 4,000-line file that loads three.js r128 from a CDN.
-  **It is frozen.** Never edit it. It is the reference that parity tests are checked against.
+  **It is frozen.** Never edit it. It is the reference that parity tests are checked against, until roadmap step 2.1
+  re-baselines the tests on the game itself.
 - `index.html` + `src/`: the game, split into modules in Phase 1 (tag `v0.9.0-modular`). `src/main.js` is the entry point and
   wires everything together; `src/styles/index.css` imports the CSS in cascade order.
 - `docs/ROADMAP.md`: the work queue. It holds the phases, numbered steps with checkboxes, a backlog of bugs and ideas, and the decision log.
@@ -36,23 +37,24 @@ edge, and chain reactions build combos.
     name that it should not have touched (in 1.5, renaming `logicalCubes` also renamed the parameter of
     `InstancedCubeRenderer.render`).
 
-## Phase 1 rules (refactor, the current phase)
+## Phase 2 rules (make it a finished game, the current phase)
 
-The goal is the same game split into modules, with tests. The bar is behavior parity.
+Phase 1 (the refactor into modules, with behavior parity against the original) is done: tag `v0.9.0-modular`. Phase 2's
+decisions (endless play, personal records, levels, a how-to-play screen, desktop and tablet on GitHub Pages) are in the roadmap.
 
-- **Make no changes to gameplay, tuning, visuals or audio.** Bugs that were already in the original go to the Backlog and
-  are fixed in Phase 2, even obvious ones. The one exception is a breakage caused by the refactor itself.
-- **Keep the order of RNG calls exactly the same.** Refills consume the seeded mulberry32 stream in this order:
-  `pickSmartColor` → `fisherYatesShuffle` → `gameRandom`. Replays restore `rngState`
-  for each move, so adding, removing or reordering any `gameRandom()` call breaks saved replays
-  and the parity tests. Cosmetic randomness (particles, bonus text tilt, starfield) uses `Math.random`
-  and must never draw from the game RNG.
-- **Keep the localStorage keys and the shape of their data**: `boxedIn_settings`, `boxedIn_colors`, `boxedIn_goals`,
-  `boxedin-replay`. Players' progress is stored there.
-- **Keep the replay JSON format** (`seed, settings, moves, snapshots, scores, rngStates, maxWindow`)
-  so that replays exported earlier still import.
-- **Parity** means that for the same seed, settings and moves, the refactor produces the same board snapshots, scores and
-  RNG states as the golden fixtures captured from the original (roadmap step 1.1).
+- **Change gameplay, tuning, visuals or audio only in the step that is about it.** Anything else you find goes to the Backlog.
+- **A deliberate gameplay change re-captures the fixtures in the same PR.** The decision log says what changed and why, so the
+  fixture diff is reviewed rather than waved through. Any other fixture change is a regression.
+- **The RNG call order is part of the replay format.** Refills consume the seeded mulberry32 stream in this order:
+  `pickSmartColor` → `fisherYatesShuffle` → `gameRandom`, and replays restore `rngState` for each move. A change to which or
+  how many calls are made bumps the replay format version, and replays from earlier versions must still import.
+  Cosmetic randomness (particles, bonus text tilt, starfield) uses `Math.random` and must never draw from the game RNG.
+- **Players' saved data keeps loading.** Keep the localStorage keys (`boxedIn_settings`, `boxedIn_colors`, `boxedIn_goals`,
+  `boxedin-replay`). New fields get defaults when they are missing. Never rename or drop a field without a migration and a test
+  that loads data saved by 0.9 (`tests/e2e/saved-data.spec.js` is the model).
+- **Keep the replay JSON fields** (`seed, settings, moves, snapshots, scores, rngStates, maxWindow`). New fields, such as a
+  format version, are added beside them, so replays exported by 0.9 still import.
+- `original/boxed-in.html` stays frozen as the record of build 0.9.
 
 ## Target architecture
 
@@ -124,7 +126,7 @@ World position = `grid * 1.1 + 0.5`. Each wall sits at `-0.6` on its fixed axis.
 ## Stack and commands
 
 - Vanilla JS with ES modules, built with Vite. Public functions carry JSDoc types. There is no TypeScript for now.
-- three.js is **pinned to 0.128.0** (the same version as the prototype's CDN r128) for all of Phase 1.
+- three.js is **pinned to 0.128.0** (the same version as the prototype's CDN r128) until roadmap step 2.9 upgrades it.
 - Vitest runs the unit tests and Playwright runs the parity and smoke tests.
 
 Commands (run `npx playwright install chromium` once per machine):
