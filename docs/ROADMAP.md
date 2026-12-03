@@ -34,7 +34,7 @@ until `legacy.js` is gone.
 - [x] **1.8 `audio/`**: the sound manager and sound definitions, driven by events.
 - [x] **1.9 `render/`**: scene, lights, camera fit, cube renderer, particles, starfield and per-frame cube animation.
 - [x] **1.10 `ui/`**: HUD, bonus popups, toast, input and raycasting, keyboard, debug bar and every panel.
-- [ ] **1.11 Replay**: `game/replay.js` and `ui/replay-bar.js`. An exported replay from the original must still import.
+- [x] **1.11 Replay**: `game/replay.js` and `ui/replay-bar.js`. An exported replay from the original must still import.
 - [ ] **1.12 Remove `legacy.js`.** After this, `main.js` only wires modules together. Pass full parity, run the playtest checklist below, and tag
       `v0.9.0-modular`.
 
@@ -104,6 +104,16 @@ Candidate work:
   `innerHTML` templates, kept verbatim in 1.10 for parity. The Colors panel puts the saved color value into an attribute and a
   `style`, so a hand-edited `boxedIn_colors` entry that is a string rather than a number is injected as markup (self-XSS through
   localStorage only). In Phase 2, build these rows with `createElement` and `textContent`, and validate saved colors on load.
+- **Replay can step past its last move.** Jumping (End or the slider) while an animated step is playing does not cancel it.
+  When that step's chain ends, `onChainComplete` still adds one to the index, so the index can land past the last board state.
+  The label then reads e.g. "Move 7 / 6", and Play From Here throws reading a snapshot that does not exist. Found by the differential
+  test in 1.11, which pins it: `tests/unit/replay.test.js` expects both pages to throw the same error.
+- **Leaving replay during auto-play leaves the button showing ⏸.** Exit and Play From Here stop auto-play without updating the button,
+  so the next replay starts with the pause symbol showing while nothing plays.
+- **Import and Export are hidden outside replay mode.** They live on the replay bar, which only shows in replay mode, and replay mode
+  needs at least one move. A fresh game (or one just reset by a color-count change) cannot import a replay. The live-log branch of
+  `exportReplay` is unreachable.
+- The move log saved under `boxedin-replay` is never read back. It is write-only.
 - To investigate: changing the color count while a chain is still resolving calls `initBoard()` while
   `processMatches` timers are still pending.
 
@@ -281,3 +291,30 @@ Candidate work:
   - `Date.now` is a clock that the test moves forward one second per step, because the game seeds itself from it.
   - Planted bugs were each caught at the step where they happen: Home jumping to the end, Reset leaving the old score on screen,
   the swap-mode cycle reversed, and right-click ignored.
+- 2026-12-02 (1.11): The replay is split in three:
+  - `game/replay.js` (`Replay`): the move log and replay mode, the original code moved verbatim. It owns its timers and plays moves
+    through `Turn`, and emits `REPLAY_*` events (`game/events.js`) where the original wrote to the DOM.
+  - `ui/replay-bar.js`: the bar, the move indicator, the export download and the import file picker. The HUD shows replayed scores
+    through `connectReplayScore`.
+  - `persistence/replay-log.js`: saves the log.
+
+  The bar's buttons and the replay keys call the same `Replay` control methods. The original's keyboard versions lacked the bar's
+  "in replay mode" check, but the keys only act in replay mode, so the behavior is the same. The move log keeps its key order
+  (`seed, settings, moves, snapshots, scores, rngStates, maxWindow`), so exports are byte-identical to the original's.
+- 2026-12-02 (1.11): Evidence of parity:
+  - `tests/unit/replay.test.js` runs the original's replay functions and its turn flow, together with its actual replay-bar and keydown
+    handlers sliced from the frozen HTML, all in one scope against stand-in documents. It compares them with `Replay`, `Turn`, the
+    bar, the keyboard and the HUD's replay score. Four random 400-operation sessions cover:
+    - live moves, every replay key and bar button, and the slider
+    - imports of good and bad files, and exports
+    - timers fired all at once or a few at a time
+
+    After every operation and every timer it compares the replay state, the move log, the board, the RNG, the score, pulsing cubes,
+    the bar's DOM, the saved log, console messages and errors. Each session must reach replay mode, an import, auto-play, a
+    mid-animation state and a fork.
+  - New e2e test `tests/e2e/replay-parity.spec.js`. After 30 moves both pages export byte-identical files with the same name. A file
+    exported by the original imports into the refactor through the real file chooser. Stepping, jumping, the slider, speed, auto-play
+    to the end, Play From Here and live moves from the fork all match the original, and the forked log exports identically.
+  - Five planted bugs were all caught: the window trimmed to 24 moves, the fork keeping the RNG state, the slider not moving, a
+    replayed score shown but not adopted, and an import that skips leaving the replay it replaces.
+  - Both tests fix `Date.now`, which names the export file.

@@ -5,16 +5,14 @@
  */
 
 /**
- * @param {{ debug: { toggle(): void },
- *           replay: { isActive(): boolean, toggle(): void, stepBack(): void, stepForward(): void,
- *                     toStart(): void, toEnd(): void, toggleAutoPlay(): void, exit(): void } }} deps
+ * @param {{ debug: { toggle(): void }, replay: import('../game/replay.js').Replay }} deps
  */
 export function connectKeyboard({ debug, replay }) {
     window.addEventListener('keydown', e => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
         if (e.key === 'd' || e.key === 'D') debug.toggle();
         if (e.key === 'r' || e.key === 'R') replay.toggle();
-        if (replay.isActive()) {
+        if (replay.active) {
             if (e.key === 'ArrowLeft') { e.preventDefault(); replay.stepBack(); }
             if (e.key === 'ArrowRight') { e.preventDefault(); replay.stepForward(); }
             if (e.key === 'Home') { e.preventDefault(); replay.toStart(); }

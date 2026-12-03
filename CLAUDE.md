@@ -73,15 +73,16 @@ src/
     events.js              event names and payload docs; a tiny emitter
     game-state.js          score, combo, selection, isProcessing
     turn.js                swap → match → clear → gravity → repeat (owns the timers)
-    replay.js              move log, replay mode, import/export
+    replay.js              move log, replay mode, animated replay, loading an imported replay
   persistence/             storage.js, settings.js, colors.js, progress.js (stats and discovered shapes),
-                           track-progress.js (records live play from turn events)
+                           track-progress.js (records live play from turn events), replay-log.js (saves the move log)
   audio/                   sound-manager.js (synth), sound-defs.js (each sound's recipe + toggle),
                            game-sounds.js (turn events -> sounds)
   render/                  scene.js (renderer, lights, camera fit), cube-renderer.js,
                            particles.js, starfield.js, cube-animation.js (per-frame lerp/scale)
   ui/                      hud.js, bonus.js, toast.js, input.js, keyboard.js, debug.js, dom.js,
-                           replay-bar.js, panels/{settings,effects,sounds,colors,collection,reset}.js
+                           replay-bar.js (also the export download and import file picker),
+                           panels/{settings,effects,sounds,colors,collection,reset}.js
                            (panels/context.js types the context every panel setup takes)
   styles/                  CSS split by UI area, in the original's order so the cascade is unchanged
 tests/
@@ -134,6 +135,8 @@ Commands (run `npx playwright install chromium` once per machine):
   `render-parity.spec.js` requires the refactor to draw the same pixels as the original (deterministic frames, seeded `Math.random`).
   `ui-parity.spec.js` (about 2 min) plays both pages through the same tour with real mouse, touch and keyboard input (cube clicks, every
   panel and toggle, the debug bar, replay keys) and requires the same DOM, localStorage, game state, popups, toasts and sound notes.
+  `replay-parity.spec.js` (about 1 min) requires byte-identical replay exports, imports a file exported by the original into the
+  refactor, and drives the whole replay bar over it (real clicks and a real file chooser), comparing every step.
 - `npm run fixtures:capture`: regenerate `tests/fixtures/original/` from the original (about 3 min).
   The original is frozen, so this should never be needed. `-- --check` re-captures and compares instead of writing.
 - `npm run build`: production bundle in `dist/`

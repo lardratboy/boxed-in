@@ -12,6 +12,7 @@ import { Progress } from '../../src/persistence/progress.js';
 import { trackProgress } from '../../src/persistence/track-progress.js';
 import { manualClock } from './manual-clock.js';
 import { loadOriginalFunctions, memoryStorage } from './original-source.js';
+import { TURN_FUNCTIONS, originalTurnScope } from './original-game.js';
 
 const ref = (c) => `${c.plane}:${c.gridX},${c.gridY},${c.gridZ}:${c.colorKey}`;
 const refOrNull = (c) => (c ? ref(c) : null);
@@ -29,48 +30,18 @@ for (const m of ['recordMatch', 'recordBoxedIn', 'recordTripleThreat', 'recordSm
   };
 }
 
-/** An element that accepts everything the original's turn flow does to the DOM. */
-const fakeElement = () => {
-  const el = { textContent: '', style: {}, classList: { add() {}, remove() {} }, getAnimations: () => [] };
-  el.querySelector = () => el;
-  return el;
-};
-
 /**
  * The original's turn flow, straight from original/boxed-in.html, with its globals in a
- * scope object: the same Board class (proven equal in 1.5) stands in for its board
- * functions, and every DOM, sound and replay call is logged.
+ * scope object (tests/unit/original-game.js), and its replay calls logged.
  */
 function originalGame({ board, swapMode, clock, log, progress }) {
-  const scope = {
-    score: 0, comboLevel: 0, comboCubesTotal: 0, isProcessing: false, hasUserInteracted: false,
-    replayAnimating: false, gameSpeed: 1, selectedCube: null, lastSwappedCubes: { cube1: null, cube2: null },
-    comboThrob: null, comboBaseScale: 1, swapMode, gridSize: GRID_SIZE, colorMap: DEFAULT_COLOR_MAP,
-    get logicalCubes() { return board.cubes; },
-    set logicalCubes(v) { board.cubes = v; },
-    canSwapMoore, canSwapVonNeumann,
-    findMatches: () => board.findMatches(),
-    detectLineClears: () => board.detectLineClears(),
-    updateRowArrays: () => board.updateRowArrays(),
-    applyGravity: () => board.applyGravity(),
-    setTimeout: (fn, ms) => clock.schedule(fn, ms),
-    document: { getElementById: () => fakeElement() },
-    goalsManager: progress,
-    soundManager: new Proxy({}, { get: (_, name) => (...args) => log('sound', name, ...args) }),
-    particles: { explode: (pos, color) => log('fx', 'explode', v3(pos), color) },
-    animateScore: (s) => log('score', s),
-    showBonus: (text, type) => log('bonus', text, type),
-    updateBlocksCounter: (n, total) => log('hud', 'blocks', n, total),
-    throbComboDisplay: (level) => log('hud', 'throb', level),
-    fadeOutBlocksCounter: () => log('hud', 'fade'),
-    showChainScoreFlash: (...a) => log('hud', 'flash', ...a),
-    resetComboDisplay: (...a) => log('hud', 'resetCombo', ...a),
+  const scope = Object.assign(originalTurnScope({ board, swapMode, clock, log, progress }), {
     recordMove: (a, b) => log('replay', 'recordMove', ref(a), ref(b)),
     recordSnapshot: () => log('replay', 'recordSnapshot', scope.score),
     saveMoveLog: () => log('replay', 'saveMoveLog'),
     onReplayChainComplete: () => log('replay', 'chainComplete'),
-  };
-  const fns = loadOriginalFunctions(['selectCubeLogic', 'trySwap', 'processMatches', 'saveLifetimeScore'], scope);
+  });
+  const fns = loadOriginalFunctions(TURN_FUNCTIONS, scope);
   return {
     vars: scope,
     select: (c) => fns.selectCubeLogic(c),

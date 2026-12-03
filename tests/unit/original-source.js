@@ -70,11 +70,13 @@ export function memoryStorage(initial = {}) {
  * `scope` does not have fall through to the real globals (Math, Set, ...).
  * @param {string[]} heads  declaration starts at column 0: `function name(` or `class Name {`
  * @param {Record<string, unknown>} scope
+ * @param {string} [statements]  more of the original's source (see {@link originalSource}) to run
+ *   in the same scope after the declarations, e.g. its top-level event handler wiring
  * @returns {Record<string, any>}  each declaration by name
  */
-export function loadOriginalDeclarations(heads, scope) {
+export function loadOriginalDeclarations(heads, scope, statements = '') {
   const names = heads.map((h) => h.match(/^(?:function|class)\s+(\w+)/)[1]);
-  const source = heads.map((h) => declaration(h)).join('\n');
+  const source = heads.map((h) => declaration(h)).join('\n') + '\n' + statements;
   const proxy = new Proxy(scope, {
     has: (target, key) => typeof key === 'string' && key in target,
   });
@@ -87,8 +89,22 @@ export function loadOriginalDeclarations(heads, scope) {
  * {@link loadOriginalDeclarations} for functions only.
  * @param {string[]} names  functions declared at column 0 as `function name(`
  * @param {Record<string, unknown>} scope
+ * @param {string} [statements]
  * @returns {Record<string, Function>}
  */
-export function loadOriginalFunctions(names, scope) {
-  return loadOriginalDeclarations(names.map((n) => `function ${n}(`), scope);
+export function loadOriginalFunctions(names, scope, statements = '') {
+  return loadOriginalDeclarations(names.map((n) => `function ${n}(`), scope, statements);
+}
+
+/**
+ * A verbatim region of the original's script: from the line that starts with `start` (at
+ * column 0) through the end of the first line, at or after it, that starts with `last`.
+ * @param {string} start @param {string} last
+ */
+export function originalSource(start, last) {
+  const from = html.indexOf(`\n${start}`);
+  if (from < 0) throw new Error(`original has no line starting ${start}`);
+  const lastLine = html.indexOf(`\n${last}`, from);
+  if (lastLine < 0) throw new Error(`original has no line starting ${last} after ${start}`);
+  return html.slice(from + 1, html.indexOf('\n', lastLine + 1) + 1);
 }

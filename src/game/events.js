@@ -21,6 +21,16 @@
  * - CHAIN_END     { comboLevel, cubesCleared, points, score, interacted, replaying }  no
  *                 matches remain; the turn is over. points = chain score (0 if none)
  *
+ * Replay events (game/replay.js); `last` is the index of the last board state:
+ * - REPLAY_OPEN      { index, last }  replay mode started, showing board state `index`
+ * - REPLAY_POSITION  { index, last }  the board state shown changed
+ * - REPLAY_SCORE     { score, live }  show this score; live = it is now state.score (else
+ *                    it is only the historical score of the board shown)
+ * - REPLAY_HIGHLIGHT { move }  name the move that led here (null: hide the name)
+ * - REPLAY_AUTOPLAY  { playing }  auto-play's on/off state, at the points the button updates
+ * - REPLAY_SPEED     { coefficient }  the playback speed changed
+ * - REPLAY_CLOSE     replay mode ended (exit or Play from here)
+ *
  * @typedef {(payload: any) => void} Listener
  */
 
@@ -33,6 +43,13 @@ export const EVENTS = Object.freeze({
     BONUS: 'bonus',
     SCORE: 'score',
     CHAIN_END: 'chainEnd',
+    REPLAY_OPEN: 'replayOpen',
+    REPLAY_POSITION: 'replayPosition',
+    REPLAY_SCORE: 'replayScore',
+    REPLAY_HIGHLIGHT: 'replayHighlight',
+    REPLAY_AUTOPLAY: 'replayAutoPlay',
+    REPLAY_SPEED: 'replaySpeed',
+    REPLAY_CLOSE: 'replayClose',
 });
 
 export class Emitter {

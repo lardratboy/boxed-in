@@ -247,4 +247,13 @@ export function connectHud(events, hud) {
     });
     events.on(EVENTS.SCORE, ({ score }) => hud.animateScore(score));
     events.on(EVENTS.CHAIN_END, (e) => hud.endChain(e));
+    connectReplayScore(events, hud);
+}
+
+/**
+ * Replay jumps the score (no count-up); a historical score is only written, not adopted.
+ * @param {import('../game/events.js').Emitter} events @param {Hud} hud
+ */
+export function connectReplayScore(events, hud) {
+    events.on(EVENTS.REPLAY_SCORE, ({ score, live }) => (live ? hud.setScore(score) : hud.renderScore(score)));
 }
