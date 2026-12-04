@@ -1,6 +1,6 @@
 /**
  * The turn flow: swap -> find matches -> highlight -> inflate -> pop -> clear -> gravity
- * -> repeat until no matches remain. Owns the gameplay timers (each delay is scaled by
+ * -> repeat until no matches remain, then reshuffle the board if it is stuck (2.15). Owns the gameplay timers (each delay is scaled by
  * state.gameSpeed when it is scheduled) and emits events (game/events.js) instead of
  * touching the DOM or sound. The original trySwap and processMatches, moved.
  *
@@ -36,6 +36,8 @@ export class Turn {
         this.generation = 0;
         /** Points the current move has scored so far: its bonuses, then its chain score. */
         this.movePoints = 0;
+        /** Whether the current turn has reshuffled the board: one reshuffle a turn at most. */
+        this.shuffled = false;
     }
 
     /** Schedule `fn` for this turn: it does nothing if the turn is cancelled first. */
@@ -72,7 +74,7 @@ export class Turn {
      * starts settled, so it normally finds nothing; before the first click nothing scores.
      */
     resolveAtLoad() {
-        this.later(() => { if (!this.state.isProcessing) this.processMatches(); }, TIMING.initialResolve);
+        this.later(() => { if (!this.state.isProcessing) { this.shuffled = false; this.processMatches(); } }, TIMING.initialResolve);
     }
 
     /**
@@ -92,6 +94,7 @@ export class Turn {
         state.isProcessing = true;
         state.comboLevel = 0; state.comboCubesTotal = 0;
         this.movePoints = 0;
+        this.shuffled = false;
         events.emit(EVENTS.SWAP, { c1, c2, ...this.context() });
 
         this.board.swap(c1, c2);
@@ -100,12 +103,16 @@ export class Turn {
         this.later(() => this.processMatches(), TIMING.swapToMatch * state.gameSpeed);
     }
 
-    /** One round: clear the board's matches and schedule the next round, or end the turn. */
+    /**
+     * One round: clear the board's matches and schedule the next round, or end the turn (after
+     * reshuffling the board, if it is stuck).
+     */
     processMatches() {
         const { board, state, events } = this;
         const matches = board.findMatches();
         if (matches.length === 0) {
-            this.endChain();
+            if (!this.shuffled && board.isStuck()) this.shuffle();
+            else this.endChain();
             return;
         }
 
@@ -169,6 +176,22 @@ export class Turn {
             board.applyGravity();
             this.later(() => this.processMatches(), TIMING.nextRound * state.gameSpeed);
         }, TIMING.clear * state.gameSpeed);
+    }
+
+    /**
+     * The board is stuck (core/moves.js): say so, reshuffle it, let the cubes slide, then look
+     * again. The reshuffle leaves no match, so that ends the turn. The turn stays in progress
+     * meanwhile, so no click lands on the board, and its chain score waits for the end.
+     */
+    shuffle() {
+        const { board, state, events } = this;
+        this.shuffled = true;
+        state.isProcessing = true;
+        events.emit(EVENTS.SHUFFLE, this.context());
+        this.later(() => {
+            board.reshuffle();
+            this.later(() => this.processMatches(), TIMING.shuffleSettle * state.gameSpeed);
+        }, TIMING.shuffle * state.gameSpeed);
     }
 
     /** No matches remain: score the chain (not before the first click) and end the turn. */

@@ -26,7 +26,7 @@ const CASE = fixture.cases.find((c) => c.id === 's1000-c6-m3-neumann');
 const LIVE_MOVES = 30; // more than the 25-move window, so the log has been trimmed
 // Exported by original/boxed-in.html after the first 30 moves of CASE's 0.9 fixture (step 2.1).
 const REPLAY_09 = readFileSync(new URL('../fixtures/golden/replay-0.9.json', import.meta.url), 'utf8');
-const FORMAT_09_REFUSED = 'Replay file is format 1; this game plays format 2';
+const FORMAT_09_REFUSED = 'Replay file is format 1; this game plays format 3';
 
 function collect() {
   const $ = (id) => document.getElementById(id);
@@ -137,10 +137,10 @@ test('an exported replay imports and plays back like the reference, exports matc
   expect(ours.warnings).toEqual([FORMAT_09_REFUSED]);
   expect(at('0.9 replay refused')).toEqual(at('replay mode'));
 
-  // The exported file really is a trimmed 25-move replay of format 2, and the tour really played it.
+  // The exported file really is a trimmed 25-move replay of format 3, and the tour really played it.
   const data = JSON.parse(ours.replayExport.text);
   expect(Object.keys(data)).toEqual(['seed', 'settings', 'moves', 'snapshots', 'scores', 'rngStates', 'maxWindow', 'version']);
-  expect(data.version).toBe(2);
+  expect(data.version).toBe(3);
   expect(data.moves).toHaveLength(25);
   expect(at('imported').label).toBe('Move 0 / 25');
   expect(at('auto-play ran to the end').label).toBe('Move 25 / 25');

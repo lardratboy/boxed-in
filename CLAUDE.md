@@ -54,7 +54,8 @@ decisions (endless play, personal records, levels, a how-to-play screen, desktop
   converts it to a recording of the game, as 2.1 did for the UI and replay tours and 2.10 for `render-parity` (pixels).
   `smoke-game` keeps running on both pages.
 - **The RNG call order is part of the replay format.** Refills consume the seeded mulberry32 stream in this order:
-  `pickSmartColor` → `fisherYatesShuffle` → `gameRandom`, and replays restore `rngState` for each move. A change to which or
+  `pickSmartColor` → `fisherYatesShuffle` → `gameRandom`, and a stuck board's reshuffle (2.15) then draws one Fisher-Yates
+  shuffle of the cells per deal it tries. Replays restore `rngState` for each move. A change to which or
   how many calls are made, or to any rule that makes the same moves play out differently (refill, matching, scoring), bumps
   `REPLAY_FORMAT_VERSION` (`game/replay.js`). The game imports only replays of its own version: since 2.5, at the user's
   request, older replay files are refused rather than kept importable (nobody relies on them).
@@ -79,6 +80,7 @@ src/
     adjacency.js           von Neumann/Moore swap rules, cross-face adjacency
     board.js               board state, create, gravity/refill, settle, snapshot/restore
     matching.js            findMatches, detectLineClears, wouldCreateMatch, pickSmartColor
+    moves.js               stuck boards: whether any legal swap makes a match, and the reshuffle of a stuck board
     polyomino.js           free polyominoes: canonical signature, orientation bits
     families.js            a matched group's family across the three walls (unfold, corner families),
                            bit fields, completions, names, the 0.9 named shapes' families
@@ -144,6 +146,9 @@ World position = `grid * 1.1 + 0.5`. Each wall sits at `-0.6` on its fixed axis.
   8-neighbor or free) only decides which swaps are legal.
 - Cube lifecycle: `matchPhase` 0 → 1 (highlight) → 2 (inflate) → `isDying` (shrink) → removed. Only cubes
   with `matchPhase 0 && !isDying` count as being on the board.
+- A board is **stuck** when no legal swap (under the swap mode) makes a match (`core/moves.js`). The turn then shows a notice
+  and reshuffles it: cubes move to other cells, keeping their colors, into a board with no match and a move. A new game is
+  never dealt stuck. Swaps that match nothing are still allowed, as in 0.9.
 - `gameSpeed` scales every gameplay timeout (0.6 fast, 1.0 normal, 1.6 relaxed). Replay changes it temporarily.
 - `hasUserInteracted` stays false until the first click, so the auto-resolve at load (800 ms) neither scores nor
   plays sounds. Replay playback (`replayAnimating`) records no stats.
@@ -202,6 +207,8 @@ Commands (run `npx playwright install chromium` once per machine):
   `panels.spec.js` (game only) checks 2.14: Escape closes the panel on top, one per press (each panel over Settings, the
   reset dialog over the Collection, a panel open in replay before replay itself), and a panel's list fades at the bottom
   while there is more below (Settings in a laptop-sized window, the Collection as it renders cards, How to Play).
+  `stuck-board.spec.js` (game only) checks 2.15: a move that leaves the board stuck shows its notice, cutting in ahead
+  of a toast on screen, before the cubes reshuffle, and play goes on as recorded; a stuck deal starts reshuffled.
   The two tours, the render frames and saved-data's Collection compare with `tests/fixtures/golden/<name>.json` (`tests/e2e/golden.js`). `REFERENCE=original` plays the
   same tour on the original instead, and `UPDATE_GOLDEN=1` re-records from the game.
 - `npm run fixtures:capture`: re-capture `tests/fixtures/golden/seed-*.json` from the game (about 3 min), only for a deliberate

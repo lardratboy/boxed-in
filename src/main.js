@@ -26,7 +26,7 @@ import { isOverlayOpen } from './ui/dom.js';
 import { Hud, connectHud } from './ui/hud.js';
 import { BonusPopups, connectBonuses } from './ui/bonus.js';
 import { connectReducedMotion } from './ui/motion.js';
-import { ShapeToast } from './ui/toast.js';
+import { SHUFFLE_TOAST, ShapeToast } from './ui/toast.js';
 import { RecordCelebration } from './ui/records.js';
 import { LevelDisplay, levelUpToast } from './ui/level.js';
 import { activeReward } from './core/rewards.js';
@@ -81,6 +81,7 @@ keepCameraFitted(renderer, camera);
 const board = new Board({
     get colorKeys() { return rules.activeColorKeys; },
     get minMatchSize() { return rules.minMatchSize; },
+    get swapMode() { return rules.swapMode; },
 });
 const colors = new ColorManager();
 const allColorKeys = Object.keys(colors.getColorMap());
@@ -136,6 +137,8 @@ trackProgress(events, progress, families);
 // After progress tracking, which banks the move's points: the HUD's level bar follows the saved score.
 events.on(EVENTS.CHAIN_END, () => levelDisplay.render());
 events.on(EVENTS.CHAIN_CANCEL, () => levelDisplay.render());
+// A stuck board says so before it reshuffles (2.15), cutting in ahead of any toast on screen.
+events.on(EVENTS.SHUFFLE, () => toast.queue(SHUFFLE_TOAST, { now: true }));
 
 // ---- Input and panels ----
 const picker = new Picker(camera, cubeRenderer);

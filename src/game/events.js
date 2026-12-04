@@ -24,6 +24,8 @@
  *                 bonuses and chain score (2.7, for the personal records)
  * - CHAIN_CANCEL  { comboLevel, cubesCleared, score, interacted, replaying }  the turn was
  *                 abandoned mid-chain (Turn.cancel): no CHAIN_END and no chain score follow
+ * - SHUFFLE       { interacted, replaying }  the turn left the board stuck (no legal swap makes
+ *                 a match, 2.15): the board reshuffles after TIMING.shuffle, then CHAIN_END follows
  *
  * Replay events (game/replay.js); `last` is the index of the last board state:
  * - REPLAY_OPEN      { index, last }  replay mode started, showing board state `index`
@@ -48,6 +50,7 @@ export const EVENTS = Object.freeze({
     SCORE: 'score',
     CHAIN_END: 'chainEnd',
     CHAIN_CANCEL: 'chainCancel',
+    SHUFFLE: 'shuffle',
     REPLAY_OPEN: 'replayOpen',
     REPLAY_POSITION: 'replayPosition',
     REPLAY_SCORE: 'replayScore',

@@ -14,11 +14,16 @@ import { GRID_SIZE, SPACING, OFFSET, WALL_POS, SPAWN_INDEX } from '../config.js'
 import { LogicalCube, Vec3 } from './cube.js';
 import { mulberry32 } from './rng.js';
 import { findMatches, detectLineClears, pickSmartColor } from './matching.js';
+import { CELLS, hasMatchingSwap, reshuffle } from './moves.js';
+
+/** World position of a grid index: a face's fixed coordinate (-1) is its wall. */
+const worldPos = (grid) => (grid === -1 ? WALL_POS : grid * SPACING + OFFSET);
 
 export class Board {
     /**
-     * @param {{ colorKeys: string[], minMatchSize: number }} rules  read on every use, so
-     *   the game can pass getters and change settings without telling the board
+     * @param {{ colorKeys: string[], minMatchSize: number, swapMode?: 'neumann'|'moore'|'free' }} rules
+     *   read on every use, so the game can pass getters and change settings without telling the
+     *   board. swapMode decides when the board is stuck (2.15); without it, swaps are 4-neighbor.
      */
     constructor(rules) {
         this.rules = rules;
@@ -37,7 +42,8 @@ export class Board {
 
     /**
      * Start a new board: reseed, fill all 75 cells with random colors, then resolve any
-     * matches without scoring (original initBoard, minus the replay log).
+     * matches without scoring (original initBoard, minus the replay log). A deal that is
+     * stuck is reshuffled at once (2.15), so a game never starts stuck.
      * @param {number} seed
      */
     reset(seed) {
@@ -52,6 +58,40 @@ export class Board {
 
         // Let the game play itself until stable — no matches remain
         this.settle();
+        if (this.isStuck()) {
+            this.reshuffle();
+            this.cubes.forEach(c => c.position.copy(c.targetPos));
+        }
+    }
+
+    /**
+     * Is the board stuck: no match on it, and no legal swap (under rules.swapMode) that makes one?
+     * (core/moves.js)
+     */
+    isStuck() {
+        return !hasMatchingSwap(this.snapshot(), this.rules.minMatchSize, this.rules.swapMode);
+    }
+
+    /**
+     * Reshuffle a stuck board (core/moves.js): every live cube moves to another cell, keeping its
+     * color, so that no match stands and some legal swap makes one. Cubes get new target
+     * positions and slide there. Draws on the board's RNG: one Fisher-Yates shuffle per deal tried.
+     */
+    reshuffle() {
+        const live = c => !c.isDying && c.matchPhase === 0;
+        const cubes = CELLS.map(cell => this.cubes.find(c => live(c) && c.plane === cell.plane
+            && c.gridX === cell.gridX && c.gridY === cell.gridY && c.gridZ === cell.gridZ));
+        const colors = cubes.map(c => (c ? c.colorKey : null));
+        const from = reshuffle(colors, this.rules.minMatchSize, this.rules.swapMode, () => this.random());
+        from.forEach((source, i) => {
+            if (source === -1) return;
+            const cube = cubes[source], cell = CELLS[i];
+            Object.assign(cube, { plane: cell.plane, gridX: cell.gridX, gridY: cell.gridY, gridZ: cell.gridZ });
+            cube.targetPos.x = worldPos(cell.gridX);
+            cube.targetPos.y = worldPos(cell.gridY);
+            cube.targetPos.z = worldPos(cell.gridZ);
+        });
+        this.updateRowArrays();
     }
 
     /** Matched groups among live cubes, per the current rules. */

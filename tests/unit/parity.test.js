@@ -16,8 +16,8 @@ import { memoryStorage } from './original-source.js';
  * browser. Two checks per case:
  *
  * - board: each move is a swap followed by Board.settle(), the remove-matches + gravity
- *   loop the turn flow performs (its timers only add animation). Board, RNG state and
- *   combo level (rounds with matches) after every move.
+ *   loop the turn flow performs (its timers only add animation), then the reshuffle of a
+ *   stuck board (2.15). Board, RNG state and combo level (rounds with matches) after every move.
  * - turn flow: the real Turn, with its timers on a manual clock and progress tracking on
  *   in-memory storage. Adds the score after every move and the final award counts, stats
  *   and shape families, so this covers scoring, bonuses and the Collection as well.
@@ -27,6 +27,7 @@ const fixtures = loadFixtures();
 const rulesFor = (c) => ({
   colorKeys: COLOR_KEYS.slice(0, c.settings.colorCount),
   minMatchSize: c.settings.minMatchSize,
+  swapMode: c.settings.swapMode,
 });
 
 describe.each(fixtures.map((f) => [f.seed, f]))('seed %s', (_, fixture) => {
@@ -43,7 +44,8 @@ describe.each(fixtures.map((f) => [f.seed, f]))('seed %s', (_, fixture) => {
       const a = board.find(step.move.c1), b = board.find(step.move.c2);
       expect(a && b, `move ${i + 1}: cubes exist`).toBeTruthy();
       board.swap(a, b);
-      const rounds = board.settle();
+      let rounds = board.settle();
+      if (board.isStuck()) { board.reshuffle(); rounds += board.settle(); }
       expect(state(rounds), `after move ${i + 1}: ${JSON.stringify(step.move)}`)
         .toEqual({ board: step.board, rngState: step.rngState, comboLevel: step.comboLevel });
     }
