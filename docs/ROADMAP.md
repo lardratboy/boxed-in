@@ -49,7 +49,7 @@ until `legacy.js` is gone.
 - [ ] Replay: `R`, arrow keys, Home/End, Space for auto-play, speed, slider, Play From Here, export, import, exit
 - [ ] Debug bar (`D`), window resize, and touch input on a phone
 
-## Phase 2: Make it a finished game
+## Phase 2: Make it a finished game. Done: `v1.0.0`
 
 The goal is a casual, friendly game of endless play, hosted on GitHub Pages, for desktop and tablet. Gameplay can now change,
 but each step changes only what it is about (rules in `CLAUDE.md`).
@@ -152,7 +152,7 @@ Decisions (planned with the user on 2026-12-02):
       - Touch targets and layout at tablet sizes, in portrait and landscape.
       - Selecting and swapping with touch only, and the panels on a touch screen.
       - Test on a real tablet. Touch on a phone is still unchecked from Phase 1; check it here too, as a secondary target.
-- [ ] **2.13 Release 1.0.** Run the playtest checklist on desktop and tablet, update the README, and tag `v1.0.0`.
+- [x] **2.13 Release 1.0.** Run the playtest checklist on desktop and tablet, update the README, and tag `v1.0.0`.
 
 Ideas for after 1.0:
 - A daily challenge: the same seed for everyone and a fixed number of moves, with a score and the replay as proof. Seeded
@@ -178,9 +178,20 @@ Ideas for after 1.0:
   but the style and the error should go (found in 2.10).
 - On a phone in landscape (844×390) the HUD (title, score, level) covers the top of the board, and a toast its bottom: the
   camera fit leaves 12% of the height for the HUD (`fitCameraToBoard`), less than the HUD takes on a short screen. Fitting
-  to the HUD's real height would change the render frames. Phones are a secondary target (found in 2.12).
+  to the HUD's real height would change the render frames. Phones are a secondary target (found in 2.12). The same shows on a tablet in
+  landscape: on an iPad mini (Safari's 1024×694) the top corner cube covers the middle of the level bar (the bar ends at
+  y 139, that cube's center is at 158), and a toast covers the floor's front cubes for its few seconds (taps go through
+  it). An iPad Pro 11 in landscape (1194×764) and desktop windows show a smaller overlap (found in 2.13).
 - On a touch screen a tapped button keeps its `:hover` style until the next tap elsewhere (iPad Safari does this), so a
   Settings toggle keeps a white border after a tap. Put the 28 `:hover` rules under `@media (hover: hover)` (found in 2.12).
+- With a mouse, Settings scrolls in any window under about 990 px tall: its rows need 734 px and the panel gets 80% of the
+  height less 60 px (`#settings-content`). At 1440×900, and so on most laptops, How to Play is below the fold and Level
+  & Rewards half under it. 2.12's two columns in landscape apply on touch only (`(pointer: coarse)`); a landscape window
+  with a mouse could use them too (found in 2.13).
+- Escape closes How to Play and Level & Rewards (2.6, 2.8) but not Settings, the Collection, Colors, Effects or Sounds, which
+  keep 0.9's ✕ and backdrop only. Make Escape close whichever panel is on top (found in 2.13).
+- The controls line under the board ends "Please leave feedback" (0.9's text) with nowhere to leave it. Link it to the
+  repository's issues, as the README does, or drop it (found in 2.13).
 - `replay-parity` fails in full e2e runs at 6 workers and passes alone: it reads a replay step while the step still animates
   (cells still empty, the label one move behind). Once in 2.11; in all three of 2.12's full runs (135 tests). Wait for the
   step to finish rather than for a fixed time (found in 2.12).
@@ -860,3 +871,28 @@ Ideas for after 1.0:
     landscape (1, once the viewports were Safari's rather than the screen's), touch sizes for a mouse too (1).
   - **Not done here: a real tablet.** Everything above is emulated (Chromium and WebKit with touch). The PR lists what to
     check on a real iPad before merging.
+- 2026-12-03 (2.13): **Release 1.0.** `package.json` is at 1.0.0 and the page title reads "BOXED IN 1.0" (0.9's read
+  "BOXED IN - build 0.9"); nothing else in the game changes, so no recording changes. The README is rewritten for players
+  (how to play, settings, keys, what 1.0 adds to 0.9) with a short section for development, and sends feedback to the
+  repository's issues. The tag `v1.0.0` goes on `main`'s squash commit once this PR is merged.
+- 2026-12-03 (2.13): **The playtest checklist, run by a script with real input** (clicks, taps and keys through the page,
+  the test hook only to find cubes and pick moves that match), with screenshots reviewed by eye. Desktop at 1440×900 in
+  Chromium; the iPad mini at Safari's page size in portrait and landscape and a phone (390×844) in WebKit; the iPad Pro 11
+  in landscape in Chromium. On each: the how-to-play screen on a first visit and not on the next, select, deselect, an
+  invalid swap (no change, a sound), 14 to 70 moves including a swap across each of the three edges, the +N and chain
+  popups, toasts for new shapes, completions and levels, every panel (Settings, Effects, Colors and the colorblind-safe
+  palette, Sounds with a preview, the Collection with each sort and its stats, Level & Rewards, How to Play), settings
+  kept over a reload, a color count change that deals a new board and keeps the score, and the replay bar (step, jump,
+  auto-play, slider, speed, export, Play From Here, import, exit). On desktop also the replay keys, the debug bar and two
+  window resizes. Every check passed with no page errors. The four bonuses the checklist
+  names (Smart Move, Line Clear, Triple Threat, Boxed In) all fired across the runs; Panel Clear, a whole wall at once,
+  is too rare for live play and for the fixtures, and unit tests cover it (`scoring.test.js`, `turn.test.js`).
+  The production build served at `/boxed-in/` loads without errors in Chromium and WebKit.
+  Full e2e run: 134 of 135 passed; `replay-parity` failed (a step read mid-animation, Backlog) and passed alone.
+  - **Real devices:** the user played the 2.12 build in portrait on an iPhone and it worked well, which closes Phase 1's
+    "touch input on a phone" in portrait. Landscape on a phone is unchecked (Backlog). No real tablet was available:
+    the tablet results are emulated.
+  - **Found, left for later (Backlog):** with a mouse, Settings scrolls in windows under about 990 px tall, so How to Play
+    is below the fold on most laptops; on an iPad mini in landscape the top corner cube covers the level bar; Escape
+    closes only the newer panels; the controls line asks for feedback with nowhere to leave it. None of these blocks
+    play. They were not fixed here, because a release step changes no visuals.
