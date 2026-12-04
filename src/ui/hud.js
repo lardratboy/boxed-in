@@ -2,8 +2,10 @@
  * The heads-up display: the (lifetime) score with its count-up animation, the blocks
  * counter with +N popups, the chain score flash, and the combo multiplier with its
  * record teaser. Driven by turn events. The original HUD functions, moved verbatim.
+ * While motion is reduced (2.11) the popups fade in place and the multiplier does not throb.
  */
 import { EVENTS } from '../game/events.js';
+import { fadeInPlace } from './motion.js';
 
 /** ms for the score to count up to a new value. */
 const SCORE_ANIMATION_MS = 1500;
@@ -11,7 +13,7 @@ const SCORE_ANIMATION_MS = 1500;
 export class Hud {
     /**
      * @param {{ state: import('../game/game-state.js').GameState,
-     *           effects: { textPopups: boolean },
+     *           effects: { textPopups: boolean, motionReduced?: boolean },
      *           progress: import('../persistence/progress.js').Progress }} deps
      *   progress is read for the best combo (the teaser compares the combo with it)
      */
@@ -24,6 +26,12 @@ export class Hud {
         this.comboThrob = null;
         this.comboBaseScale = 1;
     }
+
+    /**
+     * Keyframes as given, or as a fade holding `rest` while motion is reduced (2.11).
+     * @param {Keyframe[]} frames @param {string} rest
+     */
+    still(frames, rest) { return this.effects.motionReduced ? fadeInPlace(frames, rest) : frames; }
 
     /** Write a score without animating or changing the displayed value (replay scrubbing). */
     renderScore(score) {
@@ -95,11 +103,11 @@ export class Hud {
         popup.style.top = rect.top + 'px';
         document.body.appendChild(popup);
 
-        popup.animate([
+        popup.animate(this.still([
             { transform: 'translate(-50%, 0)', opacity: 1, offset: 0 },
             { transform: 'translate(-50%, -30px)', opacity: 1, offset: 0.5 },
             { transform: 'translate(-50%, -50px)', opacity: 0, offset: 1 }
-        ], { duration: 600 * this.state.gameSpeed, easing: 'ease-out', fill: 'forwards' }).onfinish = () => popup.remove();
+        ], 'translate(-50%, 0)'), { duration: 600 * this.state.gameSpeed, easing: 'ease-out', fill: 'forwards' }).onfinish = () => popup.remove();
     }
 
     fadeOutBlocksCounter() {
@@ -121,12 +129,12 @@ export class Hud {
         const uiLayer = document.getElementById('ui-layer');
         uiLayer.appendChild(flash);
 
-        flash.animate([
+        flash.animate(this.still([
             { opacity: 0, transform: 'translateY(0)', offset: 0 },
             { opacity: 1, transform: 'translateY(0)', offset: 0.15 },
             { opacity: 1, transform: 'translateY(0)', offset: 0.6 },
             { opacity: 0, transform: 'translateY(-10px)', offset: 1 }
-        ], { duration: 1200 * this.state.gameSpeed, easing: 'ease-out', fill: 'forwards' }).onfinish = () => flash.remove();
+        ], 'translateY(0)'), { duration: 1200 * this.state.gameSpeed, easing: 'ease-out', fill: 'forwards' }).onfinish = () => flash.remove();
     }
 
     // Combo HUD throb
@@ -169,12 +177,12 @@ export class Hud {
 
         if (this.comboThrob) this.comboThrob.cancel();
         const throbOpts = { duration: 350 * this.state.gameSpeed, easing: 'cubic-bezier(0.175, 0.885, 0.32, 1.275)', fill: 'forwards' };
-        this.comboThrob = multiplierSpan.animate([
+        this.comboThrob = multiplierSpan.animate(this.still([
             { transform: `scale(${rest})`, offset: 0 },
             { transform: `scale(${peak})`, offset: 0.3 },
             { transform: `scale(${rest * 0.9})`, offset: 0.6 },
             { transform: `scale(${rest})`, offset: 1 }
-        ], throbOpts);
+        ], 'scale(1)'), throbOpts);
     }
 
     resetComboDisplay(holdDelay = 0, scaleUp = false) {
@@ -186,10 +194,10 @@ export class Hud {
 
         const doExit = () => {
             const exitScale = scaleUp ? 'scale(2.5)' : 'scale(0.5)';
-            multiplierSpan.animate([
+            multiplierSpan.animate(this.still([
                 { transform: 'scale(1)', opacity: 1, offset: 0 },
                 { transform: exitScale, opacity: 0, offset: 1 }
-            ], { duration: scaleUp ? 500 * this.state.gameSpeed : 300 * this.state.gameSpeed, easing: 'ease-out', fill: 'forwards' }).onfinish = () => {
+            ], 'scale(1)'), { duration: scaleUp ? 500 * this.state.gameSpeed : 300 * this.state.gameSpeed, easing: 'ease-out', fill: 'forwards' }).onfinish = () => {
                 multiplierSpan.textContent = '';
                 multiplierSpan.style.color = '';
                 multiplierSpan.style.textShadow = '';

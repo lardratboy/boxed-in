@@ -51,7 +51,7 @@ describe('storage keys', () => {
 });
 
 /** Settings added since 0.9, with their defaults. The original knows nothing of them. */
-const SETTINGS_ADDED = { howToPlaySeen: false, sndRecord: true, cubeStyle: 'classic', starfieldStyle: 'classic' };
+const SETTINGS_ADDED = { howToPlaySeen: false, sndRecord: true, cubeStyle: 'classic', starfieldStyle: 'classic', reduceMotion: 'auto' };
 /** Settings 0.9 saved that the game has dropped (2.9: flairEnabled, never used). */
 const SETTINGS_REMOVED = ['flairEnabled'];
 const without = (data, keys) => Object.fromEntries(Object.entries(data).filter(([k]) => !keys.includes(k)));

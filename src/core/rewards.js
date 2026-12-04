@@ -7,7 +7,8 @@
  * - palette: the eight cube colors (applied to the Colors panel's colors, which the player can
  *   still edit). In every palette, no two colors are closer than Classic's closest pair (yellow
  *   and orange) gives or takes a little (tests/unit/levels.test.js); the symbols on the cubes stay
- *   for anyone who cannot tell them apart.
+ *   for anyone who cannot tell them apart. The Colorblind-safe palette (2.11) is open from level 1
+ *   too: an accessibility choice, not a reward (the Colors panel offers it as well).
  * - cubes: the cube material (render/cube-renderer.js CUBE_MATERIALS).
  * - stars: the tints of the starfield's three layers, far to near (render/starfield.js).
  *
@@ -31,9 +32,21 @@ export const CLASSIC_COLORS = {
 };
 export const CLASSIC_STARS = [0xffffff, 0x88ccff, 0xffddaa];
 
+/**
+ * Colors told apart with any common color blindness (2.11): each within a small step (CIELAB
+ * ΔE 12) of its Okabe–Ito color, with gray kept neutral, tuned so that under simulated
+ * protanopia, deuteranopia and tritanopia no two are closer than ΔE 22 (Classic's red and green
+ * are ΔE 11 apart under deuteranopia; tests/unit/accessibility.test.js).
+ */
+export const COLORBLIND_COLORS = {
+    red: 0xb74700, green: 0x23a666, blue: 0x3f6ab2, yellow: 0xfadc21,
+    magenta: 0xc55e90, cyan: 0x6ed2ff, gray: 0xeeeeee, orange: 0xcc9c00,
+};
+
 /** @type {Reward[]} in the order they unlock */
 export const REWARDS = [
     { id: 'classic', kind: 'palette', name: 'Classic', level: 1, colors: CLASSIC_COLORS },
+    { id: 'colorblind', kind: 'palette', name: 'Colorblind-safe', level: 1, colors: COLORBLIND_COLORS },
     { id: 'classic', kind: 'cubes', name: 'Classic', level: 1 },
     { id: 'classic', kind: 'stars', name: 'Classic', level: 1, stars: CLASSIC_STARS },
     { id: 'nebula', kind: 'stars', name: 'Nebula', level: 2, stars: [0xffd6ff, 0xcc88ff, 0xff88cc] },

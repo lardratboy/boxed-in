@@ -1,6 +1,7 @@
 /**
  * The frame loop: animate the cubes, draw them, update particles, turn the starfield, render.
- * The original animate(), with its globals passed in.
+ * The original animate(), with its globals passed in. The stars stand still while motion is
+ * reduced (2.11).
  */
 import { rotateStarfield } from './starfield.js';
 
@@ -11,10 +12,10 @@ import { rotateStarfield } from './starfield.js';
  *           particles: import('./particles.js').ParticlePool,
  *           starfield: import('three').Points,
  *           renderer: import('three').WebGLRenderer, scene: import('three').Scene,
- *           camera: import('three').Camera }} deps
+ *           camera: import('three').Camera, effects?: { motionReduced?: boolean } }} deps
  *   cubes is read every frame, as restoring a snapshot replaces the board's cube list
  */
-export function startRenderLoop({ cubes, animator, cubeRenderer, particles, starfield, renderer, scene, camera }) {
+export function startRenderLoop({ cubes, animator, cubeRenderer, particles, starfield, renderer, scene, camera, effects = {} }) {
     function animate() {
         requestAnimationFrame(animate);
         // Update Logical Cubes
@@ -23,7 +24,7 @@ export function startRenderLoop({ cubes, animator, cubeRenderer, particles, star
         cubeRenderer.render(cubes());
         // Particles & Starfield
         particles.update();
-        if (starfield.visible) rotateStarfield(starfield);
+        if (starfield.visible && !effects.motionReduced) rotateStarfield(starfield);
         renderer.render(scene, camera);
     }
     animate();

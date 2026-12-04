@@ -84,7 +84,8 @@ src/
                            bit fields, completions, names, the 0.9 named shapes' families
     awards.js              Bridge, Trifecta, Panel Clear
     levels.js              level thresholds on the lifetime score (LEVELS in config.js)
-    rewards.js             the cosmetic rewards levels unlock (palettes, cube styles, starfields), as data
+    rewards.js             the cosmetic rewards levels unlock (palettes, cube styles, starfields), as data,
+                           and the colorblind-safe palette open from level 1
     scoring.js             bonus rules (boxed in, triple threat, smart move, line, panel)
   game/
     events.js              event names and payload docs; a tiny emitter
@@ -105,10 +106,12 @@ src/
                            replay-bar.js (also the export download and import file picker),
                            how-to-play.js (the how-to-play screen's text, as data, from the rules in play),
                            records.js (the personal-record celebration), level.js (the HUD's level bar),
+                           motion.js (Reduce Motion: the choice, the system's prefers-reduced-motion, fadeInPlace),
                            panels/{settings,effects,sounds,colors,collection,reset,how-to-play,rewards}.js
                            (panels/context.js types the context every panel setup takes)
   styles/                  CSS split by UI area, in the original's order so the cascade is unchanged (help.css,
-                           records.css and levels.css, added in 2.6 to 2.8, come last and select only their own elements)
+                           records.css, levels.css and accessibility.css, added in 2.6 to 2.11, come last and select
+                           only their own elements, or under body.reduce-motion)
   dev/test-hook.js         window.__boxedIn for the e2e tests (dev builds only)
 tests/
   unit/                    Vitest tests: core/, plus differential tests of game/, persistence/, audio/,
@@ -188,6 +191,9 @@ Commands (run `npx playwright install chromium` once per machine):
   save's unused `flairEnabled` is dropped, and a color count change keeps the lifetime score, level and records.
   `records.spec.js` (game only) checks the 2.7 personal records: the celebration card and fanfare, Text Popups off,
   the records in the Collection's stats, and a 0.9 save's records.
+  `accessibility.spec.js` (game only) checks 2.11: Reduce Motion (Auto follows `page.emulateMedia({ reducedMotion })`,
+  also mid-game; On and Off saved) holding Spinning Cubes and Particles off, play with no particles, still stars and
+  popups that only fade (every `Element.animate` call recorded), the toast's CSS, and the Colorblind-safe palette.
   The two tours, the render frames and saved-data's Collection compare with `tests/fixtures/golden/<name>.json` (`tests/e2e/golden.js`). `REFERENCE=original` plays the
   same tour on the original instead, and `UPDATE_GOLDEN=1` re-records from the game.
 - `npm run fixtures:capture`: re-capture `tests/fixtures/golden/seed-*.json` from the game (about 3 min), only for a deliberate

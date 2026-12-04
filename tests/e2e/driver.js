@@ -17,6 +17,8 @@
  *   look(): { material, shininess, transparent, tints, stars }  the cubes' material (type, shininess,
  *                                      transparent), the starfield's layer tints, and each layer's first star
  *                                      color [r, g, b] (game only, since 2.8: the rewards in use)
+ *   motion(): { reduced, particles, stars }  whether motion is reduced now, the live particles, and the
+ *                                      near star layer's turn (rotation.y) (game only, since 2.11: Reduce Motion)
  *   cubes(): (CubeRef & {colorKey})[]  the cubes on the board (not matched or dying), in the game's own order
  *   canSwap(a: CubeRef, b: CubeRef): boolean    whether the current swap mode allows swapping a and b
  *   wouldMatch(a: CubeRef, b: CubeRef): boolean whether swapping a and b would make a match (board left as it was)

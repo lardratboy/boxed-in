@@ -1,0 +1,29 @@
+/* --- ACCESSIBILITY (2.11): REDUCED MOTION, COLORBLIND-SAFE COLORS --- */
+/* ui/motion.js sets body.reduce-motion from Settings › Effects › Reduce Motion and the system's
+   prefers-reduced-motion. Popups driven from JS fade in place there; these are the CSS ones. */
+body.reduce-motion #goal-toast,
+body.reduce-motion #goal-toast.visible {
+    transform: translateX(-50%);
+    transition: opacity 0.4s;
+}
+body.reduce-motion #level-display { transition: color 0.3s; }
+body.reduce-motion #level-display.level-up { transform: none; }
+body.reduce-motion #level-fill { transition: none; }
+/* Spinning Cubes and Particles while motion is reduced (ui/panels/effects.js) */
+.effects-button:disabled { cursor: not-allowed; opacity: 0.6; }
+
+/* The Colors panel's Colorblind-safe button, styled like its Apply button */
+#colors-colorblind {
+    background: rgba(0, 221, 255, 0.1);
+    border: 1px solid #00aacc;
+    color: #00ddff;
+    padding: 10px 20px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-family: 'Exo 2', sans-serif;
+    transition: all 0.2s;
+}
+#colors-colorblind:hover { background: rgba(0, 221, 255, 0.25); border-color: #00ddff; }
+/* Three buttons in the footer now: keep each label on one line */
+#colors-footer button { white-space: nowrap; padding: 10px 14px; }

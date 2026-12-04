@@ -49,11 +49,13 @@ export class InstancedCubeRenderer {
     /**
      * @param {THREE.Scene} scene
      * @param {{ colorKeys: () => string[], getColor: (key: string) => number,
-     *           effects: { matchFlash: boolean }, now?: () => number,
+     *           effects: { matchFlash: boolean, motionReduced?: boolean }, now?: () => number,
      *           createTexture?: typeof createColorTexture, cubeStyle?: () => string }} deps
      *   colorKeys: the colors in play (read when textures are rebuilt and every frame);
      *   getColor: a color's current hex; effects: read every frame; now: ms clock for pulses;
-     *   cubeStyle: the Cube Style in use (CUBE_MATERIALS), read when textures are rebuilt
+     *   cubeStyle: the Cube Style in use (CUBE_MATERIALS), read when textures are rebuilt.
+     *   While effects.motionReduced (2.11) the match flash and the cursor glow hold steady at the
+     *   middle of their pulse.
      */
     constructor(scene, { colorKeys, getColor, effects, now = () => performance.now(), createTexture = createColorTexture,
         cubeStyle = () => 'classic' }) {
@@ -161,7 +163,7 @@ export class InstancedCubeRenderer {
         // Flash overlay for matched/dying cubes
         this.flashMesh.count = 0;
         if (this.effects.matchFlash) {
-            const flashPulse = Math.sin(this.now() * 0.013) * 0.5 + 0.5; // ~2Hz
+            const flashPulse = this.effects.motionReduced ? 0.5 : Math.sin(this.now() * 0.013) * 0.5 + 0.5; // ~2Hz
             this.flashMesh.material.opacity = 0.15 + 0.25 * flashPulse;
 
             logicalCubes.forEach(cube => {
@@ -184,7 +186,7 @@ export class InstancedCubeRenderer {
             this.cursor.visible = true;
             this.cursor.position.copy(selected.position);
             // Pulse effect
-            const pulse = 0.4 + 0.3 * Math.sin(this.now() * 0.008);
+            const pulse = 0.4 + 0.3 * (this.effects.motionReduced ? 0 : Math.sin(this.now() * 0.008));
             this.cursorGlow.material.opacity = pulse;
             this.cursor.scale.setScalar(SELECTED_SCALE); // Match logic
         } else {

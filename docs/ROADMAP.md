@@ -146,7 +146,7 @@ Decisions (planned with the user on 2026-12-02):
       is saved but never used. Changing the color count keeps the lifetime score by design, now that the score drives levels.
 - [x] **2.10 Upgrade three.js** from r128 to the current release. Re-capture the render test frames, and check visually that the
       game still looks the same.
-- [ ] **2.11 Accessibility.** Respect `prefers-reduced-motion` (spin, popups, particles, screen flash). Add a colorblind-safe
+- [x] **2.11 Accessibility.** Respect `prefers-reduced-motion` (spin, popups, particles, screen flash). Add a colorblind-safe
       palette option; the letter and number symbols are already in place.
 - [ ] **2.12 Tablet polish.**
       - Touch targets and layout at tablet sizes, in portrait and landscape.
@@ -767,3 +767,48 @@ Ideas for after 1.0:
     the starfield back on three's AdditiveBlending (2 unit tests), cube meshes with three's bounds (3), color management
     left on (1), the cursor 5% too big (`render-parity` against the recording and the original, frames written), and
     shadow radius 3 (`render-parity` against the original: 52 of 255).
+- 2026-12-03 (2.11): **Reduce Motion**, a new row in Settings › Effects: **Auto** (the default: follows the system's
+  `prefers-reduced-motion`, also when it changes during play), **On** or **Off**. Saved as `reduceMotion` in
+  `boxedIn_settings` (`auto`, `on`, `off`); a save without it, such as 0.9's, loads Auto. While motion is reduced:
+  - **Stopped:** spinning cubes, particles, and the stars' drift. Spinning Cubes and Particles show Off and cannot be
+    changed there; their saved choices come back when motion is no longer reduced.
+  - **Held steady:** a matched cube's 2 Hz pulse (it inflates and shrinks as before), the match flash's pulse (at the
+    middle of it, 0.275 opacity), and the selection cursor's glow (0.4).
+  - **Fades in place:** bonus popups (in their slot, untilted), the +N, the chain score, the combo multiplier (no throb,
+    no exit scale), the NEW RECORD card, the toast (no slide up) and the level-up (no grow). Text Popups still turns
+    the popups off altogether.
+  - **Kept:** cubes still slide to their places, since that shows where they went; the score still counts up.
+  - Chosen over following only the system: some players want calm on a system that does not ask for it, or the reverse.
+  - Nothing touches the rules, the timings or the game RNG: the fixtures re-capture the same.
+- 2026-12-03 (2.11): **Colorblind-safe palette**, open from level 1 beside Classic in Level & Rewards (an accessibility
+  choice, not a reward, so it is never announced on a level-up), and a "Colorblind-safe" button in the Colors panel that
+  applies it at once, like Reset Defaults. The letters and numbers on the cubes stay for anyone who needs them.
+  - **Colors:** the Okabe–Ito palette, each color moved at most ΔE 12 (CIELAB), gray kept neutral and every color
+    light enough for the dark board (L* ≥ 45), tuned by a search so that under simulated protanopia, deuteranopia and
+    tritanopia (Machado 2009, full severity) its closest pair is ΔE 23.2 apart. Plain Okabe–Ito's is 16.1, and its yellow
+    and orange are 78 apart in RGB, under 2.8's rule of 80 for every palette. Classic's closest pairs: red and green
+    ΔE 10.6 with deuteranopia (6 colors), green and orange 6.0 with protanopia (8 colors).
+  - The Colors panel's footer buttons lose a little padding so its three labels stay on one line.
+  - Checked by eye at 1280×800 and on an iPad viewport (834×1194): the Effects panel (Auto (On) holding two toggles off,
+    and Off), the Colors panel, Level & Rewards, and the board in the new palette at 8 colors.
+- 2026-12-03 (2.11): Tests.
+  - New `tests/unit/accessibility.test.js`: the choice (Auto, On, Off) against the system, following the system as it
+    changes, `fadeInPlace`, and each thing that stops or holds steady (cube spin and pulse, match flash, cursor glow,
+    particles, star drift); the palette against simulated color blindness at 3 to 8 colors (`tests/unit/color-vision.js`),
+    beside Classic, and close to Okabe–Ito.
+  - New `tests/e2e/accessibility.spec.js` (game only): Auto from `page.emulateMedia` at load and mid-game, the choice
+    saved and kept over a reload, Reset Defaults back to Auto, held toggles (a touch on one changes nothing); eleven
+    fixture moves with every `Element.animate` call recorded: with motion reduced no particles, still stars, and every
+    popup (+N, chain score, combo, bonus, record card) holding one transform; with it not reduced, all of them move;
+    the toast and level CSS; the palette from both panels. The dev test hook gains `motion()`.
+  - `ui-tour.json` re-recorded: the Colors panel's new button and the Effects panel's new row in the panels' text, and
+    `reduceMotion: "auto"` in saved settings. A script compared the old and new recordings with these removed: identical
+    in all 87 steps, toasts and notes included. `replay-tour.json`, `saved-data.json` and the render frames are unchanged.
+  - `saved-data` reads the Reduce Motion row apart (a 0.9 save shows Auto (Off)); `smoke-game` clicks the new button and
+    row and counts 4 open choices in Level & Rewards; the settings differential test adds `reduceMotion` to the settings
+    added since 0.9.
+  - `fixtures:capture --check`: all three fixture files the same. Full e2e run: 119 of 119 passed. (In an earlier partial
+    run beside other jobs `replay-parity` timed out at a step; it passed alone, as the roadmap's rule 9 expects.)
+  - Mutation check, each caught: Auto ignoring the system (2 unit tests), the match flash still pulsing (1), particles
+    still spawning (1), a bonus popup still flying (`accessibility.spec`), the toast still sliding (`accessibility.spec`),
+    and Reset Defaults not re-applying the system's choice (`accessibility.spec`).

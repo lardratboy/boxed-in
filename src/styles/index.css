@@ -15,3 +15,4 @@
 @import './help.css'; /* 2.6; its rules only select its own elements */
 @import './records.css'; /* 2.7; its rules only select its own elements */
 @import './levels.css'; /* 2.8; its rules only select its own elements */
+@import './accessibility.css'; /* 2.11; reduced motion, and the Colors panel's colorblind-safe button */

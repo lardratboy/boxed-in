@@ -101,7 +101,9 @@ async function viewWithSavedData(browser, url, saved) {
   view.colors = await page.locator('#colors-list input').evaluateAll((els) => els.map((e) => e.value));
   await click(page, '#colors-close');
   await click(page, '#settings-effects-btn');
-  view.effects = await page.locator('#effects-list .effects-button').allInnerTexts();
+  // Reduce Motion (2.11, game only) is a row 0.9 did not have, so a 0.9 save loads Auto.
+  view.effects = await page.locator('#effects-list .effects-button:not(#toggle-reduce-motion)').allInnerTexts();
+  view.reduceMotion = await page.locator('#toggle-reduce-motion').count() ? await text('#toggle-reduce-motion') : undefined;
   await click(page, '#effects-close');
   await click(page, '#settings-sounds-btn');
   view.sounds = await page.locator('#sounds-list .sound-row').evaluateAll((rows) => rows.map((r) =>
@@ -126,9 +128,10 @@ test('the game loads data saved by the original exactly as the original does', a
   expect(original.collection.list).not.toMatch(/^(\?\?\?\s*)+$/);
   expect(original.errors).toEqual([]);
 
-  const { collection, sounds, ...rest } = game;
-  const { collection: originalCollection, sounds: originalSounds, ...originalRest } = original;
+  const { collection, sounds, reduceMotion, ...rest } = game;
+  const { collection: originalCollection, sounds: originalSounds, reduceMotion: originalReduceMotion, ...originalRest } = original;
   expect(rest).toEqual(originalRest);
+  expect(reduceMotion).toBe(originalReduceMotion ?? 'Auto (Off)');
   expect(sounds).toEqual([...originalSounds, 'New Record: On']);
 
   // The 0.9 named shapes became families. (With REFERENCE=original there is nothing to compare this with.)

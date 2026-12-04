@@ -1,9 +1,11 @@
 /**
  * Bonus popups ("BOXED IN! +500"): tilted, staggered in 8 vertical slots, leaving in turn
  * to the left, right and top. The original showBonus, moved verbatim. The tilt uses
- * Math.random (cosmetic), never the game RNG.
+ * Math.random (cosmetic), never the game RNG. While motion is reduced (2.11) a popup fades in
+ * and out in its slot, untilted.
  */
 import { EVENTS } from '../game/events.js';
+import { fadeInPlace } from './motion.js';
 
 const BONUS_SLOTS = 8;
 const BONUS_SLOT_OFFSET = 6; // vh per slot
@@ -19,7 +21,8 @@ export const BONUS_DISPLAY = {
 
 export class BonusPopups {
     /**
-     * @param {{ state: { gameSpeed: number }, effects: { textPopups: boolean }, random?: () => number }} deps
+     * @param {{ state: { gameSpeed: number }, effects: { textPopups: boolean, motionReduced?: boolean },
+     *           random?: () => number }} deps
      */
     constructor({ state, effects, random = Math.random }) {
         this.state = state;
@@ -69,7 +72,7 @@ export class BonusPopups {
             exitTop = (startTop - 30) + 'vh';
         }
 
-        el.animate([
+        const frames = [
             // Pop in
             { opacity: 0, transform: `translateX(-50%) scale(0.3) ${rot}`, offset: 0 },
             { opacity: 1, transform: `translateX(-50%) scale(1.2) ${rot}`, offset: 0.08 },
@@ -80,7 +83,8 @@ export class BonusPopups {
             { opacity: 0.8, transform: `translateX(-50%) scale(0.95) ${rot}`, top: startTop + 'vh', offset: 0.72 },
             // Yank off
             { opacity: 0, transform: exitTransform, top: exitTop, offset: 1 }
-        ], {
+        ];
+        el.animate(this.effects.motionReduced ? fadeInPlace(frames, 'translateX(-50%)') : frames, {
             duration: 2000 * this.state.gameSpeed,
             easing: 'ease-in',
             fill: 'forwards'

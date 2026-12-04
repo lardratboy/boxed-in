@@ -65,15 +65,18 @@ for (const [name, url] of Object.entries(PAGES)) {
       await expect(page.locator('#colors-list .color-item')).toHaveCount(8);
       await click('#colors-apply');
       await click('#settings-colors-btn');
+      if (name === 'game') await click('#colors-colorblind'); // 2.11
       await click('#colors-reset');
       await click('#colors-close');
 
       // Effects panel.
       await click('#settings-effects-btn');
+      // Reduce Motion (2.11) is the game's only; On, then Off, then Auto again.
       for (const id of ['toggle-game-speed', 'toggle-spinning', 'toggle-particles',
-        'toggle-popups', 'toggle-starfield', 'toggle-match-flash']) {
+        'toggle-popups', 'toggle-starfield', 'toggle-match-flash', ...(name === 'game' ? ['toggle-reduce-motion'] : [])]) {
         await click(`#${id}`);
       }
+      if (name === 'game') { await click('#toggle-reduce-motion'); await click('#toggle-reduce-motion'); }
       await click('#effects-reset');
       await click('#effects-close');
 
@@ -118,10 +121,11 @@ for (const [name, url] of Object.entries(PAGES)) {
         await expect(page.locator('#help-body .help-section')).toHaveCount(6);
         await click('#help-close');
         await expect(page.locator('#help-overlay')).not.toHaveClass(/visible/);
-        // Level & Rewards (2.8, game only): after the reset above, only Classic is open.
+        // Level & Rewards (2.8, game only): after the reset above, only Classic is open, and the
+        // Colorblind-safe palette (2.11), which is open from level 1.
         await click('#settings-rewards-btn');
         await expect(page.locator('#rewards-overlay')).toHaveClass(/visible/);
-        await expect(page.locator('.reward-choice:not(.locked)')).toHaveCount(3);
+        await expect(page.locator('.reward-choice:not(.locked)')).toHaveCount(4);
         await page.locator('.reward-choice[data-kind="palette"][data-id="classic"]').dispatchEvent('click');
         await click('#rewards-close');
         await expect(page.locator('#rewards-overlay')).not.toHaveClass(/visible/);
