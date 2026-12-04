@@ -1,5 +1,6 @@
 /**
- * Recorded expectations for the e2e tours (ui-parity, replay-parity) and saved-data's Collection.
+ * Recorded expectations for the e2e tours (ui-parity, replay-parity), saved-data's Collection and,
+ * since 2.10, render-parity's frames (a hash per frame; that test compares with the original itself).
  * A tour plays the game and collects what it showed at every step; the test compares that with a
  * reference:
  *

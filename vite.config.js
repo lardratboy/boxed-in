@@ -12,7 +12,7 @@ export default defineConfig(({ command, isPreview }) => ({
     open: '/',
   },
   build: {
-    // three.js r128 is now bundled (~550 kB minified) instead of loaded from a CDN.
+    // three.js is bundled (r128 was ~550 kB minified, the current release ~620 kB) instead of loaded from a CDN.
     chunkSizeWarningLimit: 700,
   },
   test: {

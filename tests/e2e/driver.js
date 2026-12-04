@@ -33,8 +33,9 @@ import { fileURLToPath } from 'node:url';
 import { encodeBoard } from '../fixtures/fixtures.js';
 
 const THREE_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
-// Byte-identical to the CDN file (sha256 9274bbce…c1ce2, checked in step 1.1).
-const THREE_LOCAL = fileURLToPath(new URL('../../node_modules/three/build/three.min.js', import.meta.url));
+// The original's r128, kept as the dev dependency three-r128 since the game moved on (2.10).
+// Byte-identical to the CDN file (sha256 9274bbce…c1ce2, checked in steps 1.1 and 2.10).
+const THREE_LOCAL = fileURLToPath(new URL('../../node_modules/three-r128/build/three.min.js', import.meta.url));
 
 
 /**

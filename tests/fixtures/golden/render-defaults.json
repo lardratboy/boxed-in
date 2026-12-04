@@ -1,0 +1,28 @@
+{
+  "name": "render-defaults",
+  "note": "Recorded from the game by UPDATE_GOLDEN=1 (tests/e2e/golden.js). Do not edit by hand.",
+  "shared": [
+
+  ],
+  "result": {
+    "steps": [
+    ["start","c7f9a3ab75582eb9"],
+    ["move 1 +2 frames","3f6014c048d96427"],
+    ["move 1 +8 frames","0ee86ca4d8a8dfaf"],
+    ["move 1 at rest","742af9533718b1be"],
+    ["move 2 +2 frames","f4d608b19366acb3"],
+    ["move 2 +8 frames","6e7cfc076ace4337"],
+    ["move 2 at rest","6596f5929bb343d7"],
+    ["move 3 +2 frames","62d0ce48485424e8"],
+    ["move 3 +8 frames","ff09964adbe67966"],
+    ["move 3 at rest","21f216a600710587"],
+    ["move 4 +2 frames","617364bb26478e79"],
+    ["move 4 +8 frames","11e2251186c87c32"],
+    ["move 4 at rest","dcfe4e1ba799fc94"],
+    ["selected +5","1dec49b9416d3fef"],
+    ["selected +17","2c0807a33061d03c"],
+    ["resized 390x844","c19385214e8b4edf"],
+    ["resized 1600x600","d47a6789b007e189"]
+    ]
+  }
+}

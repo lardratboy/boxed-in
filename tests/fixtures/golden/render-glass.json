@@ -1,0 +1,28 @@
+{
+  "name": "render-glass",
+  "note": "Recorded from the game by UPDATE_GOLDEN=1 (tests/e2e/golden.js). Do not edit by hand.",
+  "shared": [
+
+  ],
+  "result": {
+    "steps": [
+    ["start","551b2a9b9578b798"],
+    ["move 1 +2 frames","f39cfd93a7bcb42e"],
+    ["move 1 +8 frames","76aa5b2c78de0bbe"],
+    ["move 1 at rest","4018e812025913c3"],
+    ["move 2 +2 frames","9ef82bb25f9c4aeb"],
+    ["move 2 +8 frames","caa0f709dd55be72"],
+    ["move 2 at rest","109ccf861c1ab835"],
+    ["move 3 +2 frames","d11a2851ad275913"],
+    ["move 3 +8 frames","0ac497533eba6338"],
+    ["move 3 at rest","3a1cd84272f166e7"],
+    ["move 4 +2 frames","0c4f53fa2bea67c6"],
+    ["move 4 +8 frames","d74032d23b102072"],
+    ["move 4 at rest","315364bf87986cd3"],
+    ["selected +5","5ed4e3f1ecbdd107"],
+    ["selected +17","78cd03560bc687f4"],
+    ["resized 390x844","eabafd64c9fa2fd1"],
+    ["resized 1600x600","8fd3a223fb89c716"]
+    ]
+  }
+}

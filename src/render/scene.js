@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { GRID_SIZE, SPACING, OFFSET, WALL_POS } from '../config.js';
+import { LIGHT_SCALE, SHADOW_RADIUS, useLegacyOutput } from './legacy-look.js';
 
 /** Minimum gap in px between the board and the screen edges. */
 const SCREEN_BORDER = 10;
@@ -25,19 +26,22 @@ export function createStage({ width, height, pixelRatio }) {
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(pixelRatio, 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    useLegacyOutput(renderer); // 0.9's colors and the closest to its soft shadows (2.10)
 
     return { scene, camera, renderer, lights: addLights(scene) };
 }
 
-/** The original lighting: soft ambient, a shadow-casting key light, blue fill, pink rim. */
+/**
+ * The original lighting: soft ambient, a shadow-casting key light, blue fill, pink rim.
+ * Intensities are 0.9's, in r128's units (LIGHT_SCALE).
+ */
 export function addLights(scene) {
     // Reduced ambient light to make shadows more visible
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.4 * LIGHT_SCALE);
     scene.add(ambientLight);
 
     // Main directional light (from camera direction - top-right-front)
-    const mainLight = new THREE.DirectionalLight(0xffffff, 0.7);
+    const mainLight = new THREE.DirectionalLight(0xffffff, 0.7 * LIGHT_SCALE);
     mainLight.position.set(15, 20, 15);
     mainLight.castShadow = true;
     mainLight.shadow.mapSize.width = 2048;
@@ -49,16 +53,16 @@ export function addLights(scene) {
     mainLight.shadow.camera.top = 15;
     mainLight.shadow.camera.bottom = -15;
     mainLight.shadow.bias = -0.001;
-    mainLight.shadow.radius = 2;
+    mainLight.shadow.radius = SHADOW_RADIUS; // 0.9 set 2, which its soft shadow filter ignored
     scene.add(mainLight);
 
     // Fill light from opposite side (softer)
-    const fillLight = new THREE.DirectionalLight(0x4488ff, 0.3);
+    const fillLight = new THREE.DirectionalLight(0x4488ff, 0.3 * LIGHT_SCALE);
     fillLight.position.set(-10, 5, -10);
     scene.add(fillLight);
 
     // Rim light from below for depth
-    const rimLight = new THREE.DirectionalLight(0xff88ff, 0.15);
+    const rimLight = new THREE.DirectionalLight(0xff88ff, 0.15 * LIGHT_SCALE);
     rimLight.position.set(0, -10, 0);
     scene.add(rimLight);
 

@@ -7,7 +7,8 @@ edge, and chain reactions build combos.
 
 ## Where things are
 
-- `original/boxed-in.html`: the prototype (build 0.9). It is one 4,000-line file that loads three.js r128 from a CDN.
+- `original/boxed-in.html`: the prototype (build 0.9). It is one 4,000-line file that loads three.js r128 from a CDN
+  (the tests serve it from the dev dependency `three-r128`, since the game moved to the current three.js in 2.10).
   **It is frozen.** Never edit it. Since step 2.1 the tests check the game against recordings of the game itself
   (`tests/fixtures/golden/`); the original stays available as a reference (`REFERENCE=original`, `--target original`).
 - `original/shapecollector.html`: a second prototype by the user, a flat 8×8 shape collector. It was the reference for
@@ -46,11 +47,11 @@ decisions (endless play, personal records, levels, a how-to-play screen, desktop
 
 - **Change gameplay, tuning, visuals or audio only in the step that is about it.** Anything else you find goes to the Backlog.
 - **A deliberate change re-records what it changes, in the same PR**: the fixtures (`npm run fixtures:capture`) for
-  gameplay, the tour recordings (`UPDATE_GOLDEN=1`) for what the UI and replay tours see. The decision log says what changed
+  gameplay, the tour and frame recordings (`UPDATE_GOLDEN=1`) for what the UI and replay tours see and what the game draws. The decision log says what changed
   and why, so the diff is reviewed rather than waved through. Any other change to a recording is a regression.
 - **Side-by-side tests against the original are converted, not deleted, when a step changes what they compare.**
-  `render-parity` (pixels) and `saved-data` (loading 0.9's saved data) still compare with the original live. The step that changes
-  pixels or what loading produces converts that test to a recording of the game, as 2.1 did for the UI and replay tours.
+  `saved-data` (loading 0.9's saved data) still compares with the original live. The step that changes what loading produces
+  converts it to a recording of the game, as 2.1 did for the UI and replay tours and 2.10 for `render-parity` (pixels).
   `smoke-game` keeps running on both pages.
 - **The RNG call order is part of the replay format.** Refills consume the seeded mulberry32 stream in this order:
   `pickSmartColor` → `fisherYatesShuffle` → `gameRandom`, and replays restore `rngState` for each move. A change to which or
@@ -97,7 +98,8 @@ src/
   audio/                   sound-manager.js (synth), sound-defs.js (each sound's recipe + toggle),
                            game-sounds.js (turn events -> sounds)
   render/                  scene.js (renderer, lights, camera fit), cube-renderer.js,
-                           particles.js, starfield.js, cube-animation.js (per-frame lerp/scale), loop.js (frame loop)
+                           particles.js, starfield.js, cube-animation.js (per-frame lerp/scale), loop.js (frame loop),
+                           legacy-look.js (0.9's look on the current three.js: colors, lights, blending, shadows, bounds)
   ui/                      hud.js, bonus.js, toast.js, input.js, keyboard.js, debug.js, dom.js,
                            shape-drawing.js and collection-cards.js (the Collection's family cards),
                            replay-bar.js (also the export download and import file picker),
@@ -150,7 +152,10 @@ World position = `grid * 1.1 + 0.5`. Each wall sits at `-0.6` on its fixed axis.
 ## Stack and commands
 
 - Vanilla JS with ES modules, built with Vite. Public functions carry JSDoc types. There is no TypeScript for now.
-- three.js is **pinned to 0.128.0** (the same version as the prototype's CDN r128) until roadmap step 2.10 upgrades it.
+- three.js is **pinned to an exact version** (0.187.0 since 2.10; r128 before). Upgrading it re-records the render frames
+  (`UPDATE_GOLDEN=1 npx playwright test render-parity`) after `REFERENCE=original` shows the game still looks like 0.9.
+  After a change of dependencies, restart any running `npm run dev` (Playwright reuses it) with `--force`, which
+  re-bundles them: in 2.10 a dev server served the old three.js after the upgrade.
 - Vitest runs the unit tests and Playwright runs the parity and smoke tests.
 
 Commands (run `npx playwright install chromium` once per machine):
@@ -161,8 +166,10 @@ Commands (run `npx playwright install chromium` once per machine):
   For a quick run use `npx playwright test --grep "s1000-c6|smoke"`. Parity tests `/index.html` by default;
   `PARITY_TARGET=/original/boxed-in.html` checks whether the original still plays the fixtures. `smoke-game.spec.js` runs
   a boot test and a UI tour (every panel, toggle and replay control) on both pages, and fails on any page error.
-  `render-parity.spec.js` requires the game to draw the same pixels as the original (deterministic frames, seeded `Math.random`),
-  which since 2.5 is served with that step's refill fix (`patchOriginal` in `tests/e2e/driver.js`) so both deal the same board.
+  `render-parity.spec.js` requires the game to draw exactly the frames it was recorded drawing (deterministic frames, seeded
+  `Math.random`; a hash per frame in `tests/fixtures/golden/render-*.json`, the frames written to `test-results/` on a mismatch).
+  With `REFERENCE=original` it requires the game's frames to look like the original's, within the difference of three's
+  shadow filters (2.10); the original is served with 2.5's refill fix (`patchOriginal` in `tests/e2e/driver.js`) so both deal the same board.
   `saved-data.spec.js` requires the game to load data saved by the original the way the original does, apart from
   the Collection, which since 2.4 it compares with a recording of the game (`saved-data.json`).
   `ui-parity.spec.js` (about 1 min) plays a tour with real mouse, touch and keyboard input (cube clicks, every panel and toggle,
@@ -181,7 +188,7 @@ Commands (run `npx playwright install chromium` once per machine):
   save's unused `flairEnabled` is dropped, and a color count change keeps the lifetime score, level and records.
   `records.spec.js` (game only) checks the 2.7 personal records: the celebration card and fanfare, Text Popups off,
   the records in the Collection's stats, and a 0.9 save's records.
-  The two tours and saved-data's Collection compare with `tests/fixtures/golden/<name>.json` (`tests/e2e/golden.js`). `REFERENCE=original` plays the
+  The two tours, the render frames and saved-data's Collection compare with `tests/fixtures/golden/<name>.json` (`tests/e2e/golden.js`). `REFERENCE=original` plays the
   same tour on the original instead, and `UPDATE_GOLDEN=1` re-records from the game.
 - `npm run fixtures:capture`: re-capture `tests/fixtures/golden/seed-*.json` from the game (about 3 min), only for a deliberate
   gameplay change. `-- --check` re-captures and compares instead of writing; `-- --target original` captures from the original.

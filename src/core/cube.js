@@ -5,8 +5,9 @@
 
 /**
  * Minimal 3D vector for cube positions. Implements only what the game uses, with the
- * same arithmetic as THREE.Vector3 (r128), so core/ needs no three.js. three.js
- * consumers (e.g. Object3D.position.copy(v)) only read .x/.y/.z, so they accept it.
+ * same arithmetic as THREE.Vector3 (r128's, and since 2.10 the current release's; board.test.js
+ * checks it), so core/ needs no three.js. three.js consumers (e.g. Object3D.position.copy(v))
+ * only read .x/.y/.z, so they accept it.
  */
 export class Vec3 {
     constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
