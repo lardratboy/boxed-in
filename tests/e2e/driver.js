@@ -22,6 +22,7 @@
  *   cubes(): (CubeRef & {colorKey})[]  the cubes on the board (not matched or dying), in the game's own order
  *   canSwap(a: CubeRef, b: CubeRef): boolean    whether the current swap mode allows swapping a and b
  *   wouldMatch(a: CubeRef, b: CubeRef): boolean whether swapping a and b would make a match (board left as it was)
+ *   isStuck(): boolean                 whether no legal swap makes a match (game only, since 2.15: stuck boards)
  *   swap(move: Move): void             finds both cubes by grid coords, calls trySwap
  *
  * The frozen original has no hook, so installOriginalHook() builds one from its globals

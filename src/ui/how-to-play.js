@@ -74,6 +74,7 @@ export function howToPlaySections({ minMatchSize, swapMode }) {
             title: 'No game over',
             lines: [
                 'Play as long as you like: your score keeps adding up from game to game.',
+                'If no swap can make a match, the cubes reshuffle by themselves, so the board never leaves you stuck.',
                 'Your best move by points, your longest combo and the most cubes you have cleared in one move are your records. Beat one and the game cheers; the Collection lists them.',
                 'Your score also raises your level, shown under it. Levels unlock new color palettes, cube styles and starfields: pick them in ⭐ Level & Rewards in the menu.',
                 'On a keyboard, R replays your last moves (← and → step through them, Space plays them).',

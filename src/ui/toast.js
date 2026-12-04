@@ -29,6 +29,9 @@ export const COMPLETION_TOASTS = {
  *   more: set on the shared toast for big new families (how many it counts)
  */
 
+/** The notice of a stuck board's reshuffle (2.15). @type {Toast} */
+export const SHUFFLE_TOAST = { icon: '🔀', title: 'No moves left!', text: ' Shuffling the cubes' };
+
 /** Whether a new family gets a toast of its own. @param {import('../persistence/families.js').Find} find */
 export const announcesFamily = (find) => find.size <= COLLECTION.toastMaxCells || isCornerFamily(find.sig) || FAMILY_NAMES.has(find.sig);
 
@@ -43,6 +46,10 @@ export class ShapeToast {
         /** @type {Toast[]} */
         this.toastQueue = [];
         this.isShowingToast = false;
+        /** @type {Toast|null} the toast on screen */
+        this.current = null;
+        /** The pending timer: the one that hides the toast on screen, or the gap before the next. */
+        this.timer = null;
     }
 
     /** @param {string} key  an award key (core/awards.js) */
@@ -68,9 +75,18 @@ export class ShapeToast {
 
     /**
      * @param {Toast} toast
-     * @param {{ next?: boolean }} [opts]  next: show it before the toasts already waiting (a level-up, 2.8)
+     * @param {{ next?: boolean, now?: boolean }} [opts]  next: show it before the toasts already waiting
+     *   (a level-up, 2.8); now: show it at once, cutting short the toast on screen, which then shows
+     *   again after it (a stuck board's notice, 2.15, which must come before the cubes move)
      */
-    queue(toast, { next = false } = {}) {
+    queue(toast, { next = false, now = false } = {}) {
+        if (now && this.isShowingToast) {
+            clearTimeout(this.timer);
+            if (this.current) this.toastQueue.unshift(this.current);
+            this.toastQueue.unshift(toast);
+            this.showNextToast();
+            return;
+        }
         if (next) this.toastQueue.unshift(toast);
         else this.toastQueue.push(toast);
         if (!this.isShowingToast) this.showNextToast();
@@ -80,6 +96,7 @@ export class ShapeToast {
         if (!this.toastQueue.length) { this.isShowingToast = false; return; }
         this.isShowingToast = true;
         const t = this.toastQueue.shift();
+        this.current = t;
         const title = t.more ? `+${t.more}` : t.title;
         const text = t.more ? ` new ${t.more > 1 ? 'shapes' : 'shape'} in the Collection` : t.text;
 
@@ -91,9 +108,10 @@ export class ShapeToast {
         this.sound.goalDiscovered();
         toast.classList.add('visible');
 
-        setTimeout(() => {
+        this.timer = setTimeout(() => {
             toast.classList.remove('visible');
-            setTimeout(() => this.showNextToast(), TOAST_GAP_MS);
+            this.current = null;
+            this.timer = setTimeout(() => this.showNextToast(), TOAST_GAP_MS);
         }, TOAST_SHOW_MS);
     }
 }
