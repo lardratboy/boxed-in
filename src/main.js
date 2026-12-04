@@ -32,7 +32,9 @@ import { LevelDisplay, levelUpToast } from './ui/level.js';
 import { activeReward } from './core/rewards.js';
 import { EVENTS } from './game/events.js';
 import { Picker, connectInput } from './ui/input.js';
+import { closeTopPanel } from './ui/escape.js';
 import { connectKeyboard } from './ui/keyboard.js';
+import { connectScrollFade } from './ui/scroll-fade.js';
 import { connectReplayBar } from './ui/replay-bar.js';
 import { DebugBar } from './ui/debug.js';
 import { setupSettingsPanel } from './ui/panels/settings.js';
@@ -158,7 +160,8 @@ setupHowToPlay(ui); // opens at once on a first visit
 
 const debug = new DebugBar(document.getElementById('debug-bar'), picker);
 debug.connect();
-connectKeyboard({ debug, replay });
+connectKeyboard({ debug, replay, closePanel: closeTopPanel });
+connectScrollFade();
 connectReplayBar(events, replay);
 
 // ---- Go ----

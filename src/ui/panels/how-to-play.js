@@ -4,7 +4,8 @@
  * time it opens, from the rules in play (ui/how-to-play.js).
  *
  * It stays out of the way of play: it closes with its buttons, a click or tap outside the panel,
- * or Escape, and that click never reaches the board (it would select a cube under it).
+ * or Escape (ui/escape.js, since 2.14 for every panel), and that click never reaches the board (it
+ * would select a cube under it).
  *
  * @typedef {import('./context.js').UiContext} UiContext
  */
@@ -124,7 +125,6 @@ export function setupHowToPlay({ state, sound, settings, gameSettings }) {
         e.stopPropagation(); // the board listens for clicks on the window
         close();
     });
-    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) close(); });
 
     if (!settings.get('howToPlaySeen')) open();
     return { open, close, isOpen };

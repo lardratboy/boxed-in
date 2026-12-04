@@ -60,6 +60,11 @@ export const COLLECTION = {
     pageSize: 48,       // Collection cards rendered at a time; more render as the list scrolls
 };
 
+/** The fade at the bottom of a panel's list while it has more below (2.14, ui/scroll-fade.js). */
+export const SCROLL_FADE = {
+    slackPx: 1,         // a list within this of its end counts as at the end (fractional scroll positions)
+};
+
 /** Personal records (2.7): the best single move by points, by chain length and by cubes cleared. */
 export const RECORDS = {
     // A beaten record is celebrated only once the record it beats is at least this, so the first

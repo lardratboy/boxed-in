@@ -153,6 +153,14 @@ Decisions (planned with the user on 2026-12-02):
       - Selecting and swapping with touch only, and the panels on a touch screen.
       - Test on a real tablet. Touch on a phone is still unchecked from Phase 1; check it here too, as a secondary target.
 - [x] **2.13 Release 1.0.** Run the playtest checklist on desktop and tablet, update the README, and tag `v1.0.0`.
+      (The tag waits for 2.14, which the playtest led to.)
+- [x] **2.14 Panel polish**, from 2.13's playtest, before the tag:
+      - Escape closes whichever panel is on top, every panel and the reset dialog, one per press. In replay it closes an
+        open panel first, and leaves replay when none is open.
+      - A panel's list fades at the bottom while there is more to read below it (the user chose a fade over paging, and
+        over two columns for Settings with a mouse).
+
+      Then tag `v1.0.0` on 2.14's commit.
 
 Ideas for after 1.0:
 - A daily challenge: the same seed for everyone and a fixed number of moves, with a score and the replay as proof. Seeded
@@ -184,12 +192,6 @@ Ideas for after 1.0:
   it). An iPad Pro 11 in landscape (1194×764) and desktop windows show a smaller overlap (found in 2.13).
 - On a touch screen a tapped button keeps its `:hover` style until the next tap elsewhere (iPad Safari does this), so a
   Settings toggle keeps a white border after a tap. Put the 28 `:hover` rules under `@media (hover: hover)` (found in 2.12).
-- With a mouse, Settings scrolls in any window under about 990 px tall: its rows need 734 px and the panel gets 80% of the
-  height less 60 px (`#settings-content`). At 1440×900, and so on most laptops, How to Play is below the fold and Level
-  & Rewards half under it. 2.12's two columns in landscape apply on touch only (`(pointer: coarse)`); a landscape window
-  with a mouse could use them too (found in 2.13).
-- Escape closes How to Play and Level & Rewards (2.6, 2.8) but not Settings, the Collection, Colors, Effects or Sounds, which
-  keep 0.9's ✕ and backdrop only. Make Escape close whichever panel is on top (found in 2.13).
 - The controls line under the board ends "Please leave feedback" (0.9's text) with nowhere to leave it. Link it to the
   repository's issues, as the README does, or drop it (found in 2.13).
 - `replay-parity` fails in full e2e runs at 6 workers and passes alone: it reads a replay step while the step still animates
@@ -874,7 +876,7 @@ Ideas for after 1.0:
 - 2026-12-03 (2.13): **Release 1.0.** `package.json` is at 1.0.0 and the page title reads "BOXED IN 1.0" (0.9's read
   "BOXED IN - build 0.9"); nothing else in the game changes, so no recording changes. The README is rewritten for players
   (how to play, settings, keys, what 1.0 adds to 0.9) with a short section for development, and sends feedback to the
-  repository's issues. The tag `v1.0.0` goes on `main`'s squash commit once this PR is merged.
+  repository's issues. The tag `v1.0.0` was to go on this step's commit; it moved to 2.14's (below).
 - 2026-12-03 (2.13): **The playtest checklist, run by a script with real input** (clicks, taps and keys through the page,
   the test hook only to find cubes and pick moves that match), with screenshots reviewed by eye. Desktop at 1440×900 in
   Chromium; the iPad mini at Safari's page size in portrait and landscape and a phone (390×844) in WebKit; the iPad Pro 11
@@ -896,3 +898,27 @@ Ideas for after 1.0:
     is below the fold on most laptops; on an iPad mini in landscape the top corner cube covers the level bar; Escape
     closes only the newer panels; the controls line asks for feedback with nowhere to leave it. None of these blocks
     play. They were not fixed here, because a release step changes no visuals.
+- 2026-12-03 (2.14): **Escape closes the panel on top**, every panel alike: Settings, the Collection, Colors, Effects,
+  Sounds, Level & Rewards, How to Play and the reset dialog (before, only the last three, from 2.6 and 2.8). One press
+  closes one panel, by clicking its ✕ (`ui/escape.js`), so it closes exactly as the ✕ does: a panel opened from Settings
+  goes back to Settings, the reset dialog back to the Collection without resetting, How to Play is marked seen. The order
+  is the page's stacking (z-index, then page order), and a unit test checks it against the CSS and `index.html`. In replay,
+  Escape closes an open panel first and leaves replay only when none is open (before, it left replay with Settings still
+  open). Typing in a form field still keeps Escape.
+- 2026-12-03 (2.14): **A fade under a panel's list while there is more below.** Asked in 2.13's PR: the user accepts a
+  scrolling Settings panel as long as something shows there is more, and chose a fade over horizontal paging and over two
+  columns with a mouse. macOS and iPadOS hide scrollbars until a list scrolls, and Settings in a 1440×900 window ended
+  cleanly under Level & Rewards with How to Play out of sight. Each of the seven scrolling lists (Settings, Collection,
+  Colors, Effects, Sounds, How to Play, Level & Rewards) gets `more-below` while it can scroll further down
+  (`ui/scroll-fade.js`, on scroll, resize and content changes), and `styles/panels.css` masks its bottom 80 px. 48 px was
+  tried first: Settings breaks between two rows, so the fade fell mostly on padding and was hard to see. At the end of a
+  list the fade goes and the last row shows whole. Checked by eye in Chromium and WebKit.
+  - Tests: `tests/unit/panels.test.js` (the Escape order against the CSS and the page, that it covers every overlay that
+    blocks the board, the keyboard giving Escape to a panel before replay, `hasMoreBelow`, the fade's CSS covering every
+    scrolling list) and `tests/e2e/panels.spec.js` (14 tests, real keys and scrolling). No recording changes: the tours
+    record the lists' contents, not the lists' own classes.
+  - Mutation check, each caught: Settings above Effects in the Escape order (2 unit tests, 2 e2e), Escape closing a panel
+    and leaving replay too (1 unit, 1 e2e), the fade ignoring the scroll position (2 unit, 3 e2e), no ResizeObserver so an
+    opening panel never updates (2 e2e), How to Play keeping its own Escape listener so one press closes two panels (2 e2e,
+    one of them 2.6's `how-to-play.spec`).
+  - Full e2e run: 148 of 149 passed; `replay-parity` failed (a step read mid-animation, Backlog) and passed alone.

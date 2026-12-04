@@ -4,8 +4,8 @@
  * a palette sets the eight cube colors (the Colors panel can still edit them), a cube style or a
  * starfield is saved as a setting. A locked reward shows its level and cannot be chosen.
  *
- * Like the how-to-play screen, it closes with ✕, Escape or a click outside the panel, and that
- * click never reaches the board.
+ * Like the how-to-play screen, it closes with ✕, Escape (ui/escape.js) or a click outside the panel,
+ * and that click never reaches the board.
  *
  * @typedef {import('./context.js').UiContext} UiContext
  * @typedef {import('../../core/rewards.js').Reward} Reward
@@ -95,6 +95,5 @@ export function setupRewardsPanel({ state, sound, settings, colors, progress, ap
         e.stopPropagation(); // the board listens for clicks on the window
         close();
     });
-    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) close(); });
     return { open, close, render };
 }
