@@ -88,6 +88,8 @@ async function viewWithSavedData(browser, url, saved) {
   }
   view.board = await page.evaluate(() => window.__boxedIn.snapshotBoard());
   await click(page, '#settings-goals-btn');
+  // Since 2.12 the game folds the stats away until their row is opened (the original shows them).
+  if (await page.locator('#goals-stats-fold').count()) await page.locator('#goals-stats-fold > summary').click();
   view.collection = {
     list: await text('#goals-list'),
     stats: await text('#goals-stats'),

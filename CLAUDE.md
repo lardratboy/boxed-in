@@ -110,8 +110,8 @@ src/
                            panels/{settings,effects,sounds,colors,collection,reset,how-to-play,rewards}.js
                            (panels/context.js types the context every panel setup takes)
   styles/                  CSS split by UI area, in the original's order so the cascade is unchanged (help.css,
-                           records.css, levels.css and accessibility.css, added in 2.6 to 2.11, come last and select
-                           only their own elements, or under body.reduce-motion)
+                           records.css, levels.css, accessibility.css and tablet.css, added in 2.6 to 2.12, come last
+                           and select only their own elements, or under body.reduce-motion or (pointer: coarse))
   dev/test-hook.js         window.__boxedIn for the e2e tests (dev builds only)
 tests/
   unit/                    Vitest tests: core/, plus differential tests of game/, persistence/, audio/,
@@ -194,6 +194,10 @@ Commands (run `npx playwright install chromium` once per machine):
   `accessibility.spec.js` (game only) checks 2.11: Reduce Motion (Auto follows `page.emulateMedia({ reducedMotion })`,
   also mid-game; On and Off saved) holding Spinning Cubes and Particles off, play with no particles, still stars and
   popups that only fade (every `Element.animate` call recorded), the toast's CSS, and the Colorblind-safe palette.
+  `tablet.spec.js` (game only) checks 2.12 on emulated tablets (Safari's page size, portrait and landscape) and a phone:
+  every reachable control at least 44 px on touch (0.9's sizes with a mouse), Settings without scrolling, fixture moves
+  made by taps alone (across edges, after turning), drags, touch scrolling, the record card off the board, the replay bar.
+  Its drag and scroll tests use Chromium's touch protocol (CDP).
   The two tours, the render frames and saved-data's Collection compare with `tests/fixtures/golden/<name>.json` (`tests/e2e/golden.js`). `REFERENCE=original` plays the
   same tour on the original instead, and `UPDATE_GOLDEN=1` re-records from the game.
 - `npm run fixtures:capture`: re-capture `tests/fixtures/golden/seed-*.json` from the game (about 3 min), only for a deliberate

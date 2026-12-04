@@ -60,6 +60,14 @@ export function connectReplayBar(events, replay, { doc = document, schedule = (f
     $('replay-import').onclick = () => importReplay(replay, doc);
     $('replay-exit').onclick = () => replay.close();
     $('replay-slider').addEventListener('input', e => replay.seek(parseInt(e.target.value)));
+
+    // The bar's height (0 while it is hidden) as --replay-bar-height, for what sits above it: on a
+    // touch screen its buttons are larger and it can wrap to two or three rows (2.12, tablet.css).
+    const view = doc.defaultView;
+    if (view?.ResizeObserver) {
+        const bar = $('replay-bar');
+        new view.ResizeObserver(() => doc.documentElement.style.setProperty('--replay-bar-height', `${bar.offsetHeight}px`)).observe(bar);
+    }
 }
 
 /**

@@ -1,0 +1,99 @@
+/* --- TABLET POLISH (2.12): touch targets, the replay bar, the controls line, the Collection stats fold, the record card --- */
+/* On a touch screen (a coarse pointer: tablets and phones) every control is at least 44 × 44 px,
+   the size Apple and Google both give as the smallest a finger hits reliably. A mouse keeps 0.9's
+   sizes. The touch rules change sizes, spacing and layout, never colors. */
+@media (pointer: coarse) {
+    #settings-panel button, #goals-panel button, #goals-size, #colors-panel button, #effects-panel button,
+    #sounds-panel button, #help-panel button, #rewards-panel button, #reset-dialog button, #replay-bar button {
+        min-width: 44px;
+        min-height: 44px;
+    }
+    /* The ✕ in each panel's header: the glyph stays where it was, its target grows around it. */
+    #goals-close, #colors-close, #effects-close, #sounds-close, #help-close, #rewards-close {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: -10px -12px -10px 0;
+    }
+    #settings-colors-btn, #settings-sounds-btn { width: 44px; }
+    .settings-controls { width: 165px; }
+    .sound-preview { width: 44px; height: 44px; }
+    .sound-toggle { min-width: 60px; }
+    /* Safari keeps a native select at its own height: drawn here instead, with its own arrow. */
+    #goals-size {
+        -webkit-appearance: none;
+        appearance: none;
+        padding: 4px 28px 4px 10px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23bbb'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 10px center;
+    }
+    #colors-list input[type="color"] { width: 64px; height: 44px; }
+
+    /* Settings: rows a little closer, so the panel still fits with its larger buttons. */
+    .settings-row { padding: 4px 0; }
+    #settings-content { gap: 8px; max-height: calc(90vh - 60px); }
+
+    /* The replay bar wraps rather than squeeze its buttons: on a narrow screen the slider and the
+       move label take a row of their own, under the buttons. */
+    #replay-bar { flex-wrap: wrap; row-gap: 6px; }
+    #replay-bar button { padding: 4px 8px; }
+    #replay-slider { height: 44px; }
+    /* What sits above the bar moves up with it (ui/replay-bar.js measures it). */
+    #replay-move-indicator { bottom: calc(var(--replay-bar-height, 40px) + 6px); }
+    #goal-toast { bottom: max(80px, calc(var(--replay-bar-height, 0px) + 16px)); }
+}
+
+/* Settings on a tablet in landscape: the rows on the left, the buttons that open replay and the other
+   panels on the right, so that nothing is below the fold of a short screen. */
+@media (pointer: coarse) and (orientation: landscape) {
+    #settings-panel { width: min(94vw, 640px); }
+    #settings-content { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: row dense; column-gap: 24px; align-content: start; }
+    #settings-content > .settings-row { grid-column: 1; }
+    #settings-content > button { grid-column: 2; margin-top: 0; }
+}
+
+/* The replay bar's slider row, on a narrow touch screen: everything before it on the first row,
+   the slider and the move label on the second. */
+@media (pointer: coarse) and (max-width: 860px) {
+    #replay-slider { order: 1; flex-basis: 60%; }
+    #replay-label { order: 2; }
+}
+
+/* The controls line under the board names the input the player has. */
+.controls .hint-touch { display: none; }
+@media (pointer: coarse) {
+    .controls .hint-touch { display: inline; }
+    .controls .hint-mouse { display: none; }
+    /* The replay bar, taller on touch, would cover the line. */
+    body:has(#replay-bar.active) .controls { display: none; }
+}
+/* In landscape the board reaches the bottom of a tablet's screen, and the line would cross its bottom cube. */
+@media (pointer: coarse) and (orientation: landscape) { .controls { display: none; } }
+
+/* The Collection's stats and records fold away under the card list (2.12), so the cards keep the
+   room on a short screen. */
+#goals-stats-fold {
+    border-top: 1px solid rgba(153, 102, 255, 0.3);
+    background: rgba(0, 0, 0, 0.3);
+}
+#goals-stats-fold > summary {
+    padding: 10px 20px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #bb99ff;
+    font-size: 0.8rem;
+    cursor: pointer;
+    list-style: none;
+}
+#goals-stats-fold > summary::-webkit-details-marker { display: none; }
+#goals-stats-fold > summary::before { content: '▸'; transition: transform 0.2s; }
+#goals-stats-fold[open] > summary::before { transform: rotate(90deg); }
+body.reduce-motion #goals-stats-fold > summary::before { transition: none; }
+#goals-stats-fold #goals-stats { border-top: 1px solid rgba(153, 102, 255, 0.15); background: none; }
+
+/* The NEW RECORD card beside the title, in the top left corner, when the screen has room there:
+   ui/records.js chooses. #ui-layer is 15px from the top, so the card lines up with the menu button. */
+.record-flash.record-corner { left: 12px; top: 0; transform: none; transform-origin: top left; }
