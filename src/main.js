@@ -25,6 +25,7 @@ import { startRenderLoop } from './render/loop.js';
 import { isOverlayOpen } from './ui/dom.js';
 import { Hud, connectHud } from './ui/hud.js';
 import { BonusPopups, connectBonuses } from './ui/bonus.js';
+import { connectReducedMotion } from './ui/motion.js';
 import { ShapeToast } from './ui/toast.js';
 import { RecordCelebration } from './ui/records.js';
 import { LevelDisplay, levelUpToast } from './ui/level.js';
@@ -56,6 +57,8 @@ progress.onDiscover = key => toast.queueAward(key);
 const settings = new SettingsManager();
 // Read live by the render modules created next, and changed by the Effects panel.
 const effects = loadEffects(settings);
+// Reduce Motion (2.11): sets effects.motionReduced from the choice and the system's, before anything draws.
+const motion = connectReducedMotion({ effects });
 const celebration = new RecordCelebration({ effects, sound });
 progress.onRecord = records => celebration.show(records);
 // The level's rewards in use (Classic while the chosen one is locked; palettes live in the colors).
@@ -142,7 +145,7 @@ connectInput({
 /** @type {import('./ui/panels/context.js').UiContext} */
 const ui = {
     state, sound, settings, colors, progress, families, effects, gameSettings: rules, allColorKeys, cubeRenderer, starfield, hud,
-    levelDisplay, applyLook, resetBoard: newGame, enterReplayMode: () => replay.enter(),
+    levelDisplay, applyLook, motion, resetBoard: newGame, enterReplayMode: () => replay.enter(),
 };
 setupSettingsPanel(ui);
 const collection = setupCollectionPanel(ui);
@@ -161,8 +164,8 @@ connectReplayBar(events, replay);
 // ---- Go ----
 startRenderLoop({
     cubes: () => board.cubes, animator: new CubeAnimator(effects), cubeRenderer, particles, starfield,
-    renderer, scene, camera,
+    renderer, scene, camera, effects,
 });
 turn.resolveAtLoad();
 
-if (import.meta.env.DEV) installTestHook({ board, state, turn, progress, families, camera, rules, cubeRenderer, starfield });
+if (import.meta.env.DEV) installTestHook({ board, state, turn, progress, families, camera, rules, cubeRenderer, starfield, effects, particles });

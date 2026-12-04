@@ -1,10 +1,12 @@
 /**
  * The Colors panel: a picker per cube color; Apply saves and redraws, Reset restores the
  * defaults. The original handlers, moved; rows are built with createElement (2.3).
+ * Colorblind-safe (2.11) sets the colorblind-safe palette (core/rewards.js) at once, like Reset.
  *
  * @typedef {import('./context.js').UiContext} UiContext
  */
 import { COLOR_LETTERS } from '../../config.js';
+import { COLORBLIND_COLORS } from '../../core/rewards.js';
 import { el, setupButton } from '../dom.js';
 
 /** @param {UiContext} ctx */
@@ -28,4 +30,9 @@ export function setupColorsPanel({ state, colors: colorManager, cubeRenderer, ga
     document.getElementById('colors-close').onclick = () => document.getElementById('colors-overlay').classList.remove('visible');
     document.getElementById('colors-apply').onclick = () => { colorManager.save(); cubeRenderer.updateTextures(gameSettings.usingNumbers); document.getElementById('colors-overlay').classList.remove('visible'); };
     document.getElementById('colors-reset').onclick = () => { colorManager.reset(); cubeRenderer.updateTextures(gameSettings.usingNumbers); populateColorsPanel(); };
+    document.getElementById('colors-colorblind').onclick = () => {
+        colorManager.applyPalette(COLORBLIND_COLORS);
+        cubeRenderer.updateTextures(gameSettings.usingNumbers);
+        populateColorsPanel();
+    };
 }

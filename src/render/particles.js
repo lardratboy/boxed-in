@@ -14,8 +14,9 @@ export class ParticlePool {
     /**
      * @param {THREE.Scene} scene
      * @param {number} [maxParticles]
-     * @param {{ effects?: { particleDensity: string }, random?: () => number }} [opts]
-     *   effects is read on every explode, so the Effects panel takes effect at once
+     * @param {{ effects?: { particleDensity: string, motionReduced?: boolean }, random?: () => number }} [opts]
+     *   effects is read on every explode, so the Effects panel takes effect at once; while motion
+     *   is reduced (2.11) explode makes no particles
      */
     constructor(scene, maxParticles = 800, { effects = { particleDensity: 'normal' }, random = Math.random } = {}) {
         this.maxParticles = maxParticles;
@@ -87,6 +88,7 @@ export class ParticlePool {
     }
 
     explode(pos, colorHex, densityOverride) {
+        if (this.effects.motionReduced) return;
         const count = densityOverride || DENSITY_COUNTS[this.effects.particleDensity] || 12;
         for (let i = 0; i < count; i++) {
             this.spawn(pos, colorHex);

@@ -6,8 +6,11 @@
  *   The Settings panel's choices, read live by the board, the turn and the renderer.
  *
  * @typedef {{ spinningCubes: boolean, particleDensity: string, gameSpeed: string,
- *             textPopups: boolean, starfield: boolean, matchFlash: boolean }} Effects
+ *             textPopups: boolean, starfield: boolean, matchFlash: boolean,
+ *             reduceMotion: string, motionReduced: boolean }} Effects
  *   The Effects panel's choices (the original flairSettings), read live by render and UI.
+ *   reduceMotion is the Reduce Motion choice (2.11); motionReduced is whether motion is reduced
+ *   now, from that choice and the system's (ui/motion.js).
  *
  * applyLook redraws the cubes and stars with the rewards in use (after a choice, or a progress
  * reset that locks them again).
@@ -27,6 +30,7 @@
  *   hud: import('../hud.js').Hud,
  *   levelDisplay: import('../level.js').LevelDisplay,
  *   applyLook: () => void,
+ *   motion: { update: () => void, systemReduces: () => boolean },
  *   resetBoard: () => void,
  *   enterReplayMode: () => void,
  * }} UiContext

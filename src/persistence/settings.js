@@ -3,7 +3,7 @@
  * localStorage 'boxedIn_settings'. Moved verbatim from the original; only the storage
  * is injectable. Keys are part of players' saved data: never rename them.
  * Added since 0.9 (a save without them loads their default): howToPlaySeen (2.6), sndRecord (2.7),
- * cubeStyle and starfieldStyle (2.8: the chosen rewards, core/rewards.js ids).
+ * cubeStyle and starfieldStyle (2.8: the chosen rewards, core/rewards.js ids), reduceMotion (2.11).
  * Removed since 0.9 (dropped when a save is loaded, so the next save leaves them out): see
  * REMOVED_SETTINGS.
  */
@@ -49,7 +49,8 @@ export class SettingsManager {
             sndRecord: true,
             howToPlaySeen: false, // the how-to-play screen was closed once (it opens at load until then)
             cubeStyle: 'classic', // the chosen Cube Style reward (used only while unlocked)
-            starfieldStyle: 'classic' // the chosen Starfield reward (used only while unlocked)
+            starfieldStyle: 'classic', // the chosen Starfield reward (used only while unlocked)
+            reduceMotion: 'auto' // Effects › Reduce Motion: 'auto' (the system's choice), 'on' or 'off' (ui/motion.js)
         };
     }
 
@@ -94,7 +95,9 @@ export function loadEffects(settings) {
         gameSpeed: settings.get('flairGameSpeed'),
         textPopups: settings.get('flairTextPopups'),
         starfield: settings.get('flairStarfield'),
-        matchFlash: settings.get('flairMatchFlash')
+        matchFlash: settings.get('flairMatchFlash'),
+        reduceMotion: settings.get('reduceMotion'),
+        motionReduced: false // set from reduceMotion and the system by ui/motion.js
     };
 }
 

@@ -6,10 +6,12 @@
  *
  * It stays RECORDS.showMs in real time (not scaled by gameSpeed, like the toasts), and a new
  * celebration replaces one still showing. Settings › Effects › Text Popups off hides the card;
- * the sound has its own toggle.
+ * the sound has its own toggle. While motion is reduced (2.11) the card fades in and out without
+ * scaling.
  */
 import { RECORDS } from '../config.js';
 import { el } from './dom.js';
+import { fadeInPlace } from './motion.js';
 
 /** px left free between the combo teaser and the card, for the chain score flash (ui/hud.js). */
 const FLASH_ROOM = 22;
@@ -23,7 +25,7 @@ export const RECORD_DISPLAY = {
 
 export class RecordCelebration {
     /**
-     * @param {{ effects: { textPopups: boolean }, sound: { record(): void } }} deps
+     * @param {{ effects: { textPopups: boolean, motionReduced?: boolean }, sound: { record(): void } }} deps
      */
     constructor({ effects, sound }) {
         this.effects = effects;
@@ -56,13 +58,14 @@ export class RecordCelebration {
         card.style.top = `${teaser.offsetTop + teaser.offsetHeight + FLASH_ROOM}px`;
         document.getElementById('ui-layer').appendChild(card);
         const at = (scale) => `translateX(-50%) scale(${scale})`;
-        card.animate([
+        const frames = [
             { opacity: 0, transform: at(0.6), offset: 0 },
             { opacity: 1, transform: at(1.1), offset: 0.06 },
             { opacity: 1, transform: at(1), offset: 0.12 },
             { opacity: 1, transform: at(1), offset: 0.85 },
             { opacity: 0, transform: at(0.95), offset: 1 },
-        ], { duration: RECORDS.showMs, easing: 'ease-out', fill: 'forwards' }).onfinish = () => {
+        ];
+        card.animate(this.effects.motionReduced ? fadeInPlace(frames, at(1)) : frames, { duration: RECORDS.showMs, easing: 'ease-out', fill: 'forwards' }).onfinish = () => {
             card.remove();
             if (this.card === card) this.card = null;
         };
