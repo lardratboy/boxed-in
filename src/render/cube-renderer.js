@@ -7,6 +7,7 @@
  * @typedef {import('../core/cube.js').LogicalCube} LogicalCube
  */
 import * as THREE from 'three';
+import { ADDITIVE_BLENDING, unbounded } from './legacy-look.js';
 import { COLOR_LETTERS, COLOR_NUMBERS, SELECTED_SCALE } from '../config.js';
 
 /**
@@ -89,10 +90,10 @@ export class InstancedCubeRenderer {
             color: 0xffffff,
             transparent: true,
             opacity: 0.35,
-            blending: THREE.AdditiveBlending,
+            ...ADDITIVE_BLENDING,
             depthWrite: false
         });
-        this.flashMesh = new THREE.InstancedMesh(this.geometry, flashMat, this.maxInstances);
+        this.flashMesh = unbounded(new THREE.InstancedMesh(this.geometry, flashMat, this.maxInstances));
         this.flashMesh.frustumCulled = false;
         this.flashMesh.renderOrder = 1; // Render after regular cubes
         this.scene.add(this.flashMesh);
@@ -114,7 +115,7 @@ export class InstancedCubeRenderer {
             this.shownColors[key] = this.getColor(key);
             const tex = this.createTexture(key, this.shownColors[key], useNumbers);
             const mat = (CUBE_MATERIALS[this.cubeStyle()] ?? CUBE_MATERIALS.classic)(tex);
-            const mesh = new THREE.InstancedMesh(this.geometry, mat, this.maxInstances);
+            const mesh = unbounded(new THREE.InstancedMesh(this.geometry, mat, this.maxInstances));
             mesh.userData = { colorKey: key }; // Identifier for raycasting
             mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
             mesh.castShadow = true;

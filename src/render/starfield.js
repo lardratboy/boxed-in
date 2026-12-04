@@ -7,6 +7,7 @@
  * recolorStarfield() repaints the stars in place, each keeping its own shade.
  */
 import * as THREE from 'three';
+import { ADDITIVE_BLENDING, unbounded } from './legacy-look.js';
 import { CLASSIC_STARS } from '../core/rewards.js';
 
 /** A soft round dot for star sprites. @param {Document} [doc] */
@@ -62,8 +63,8 @@ export function createEnhancedStarfield({ random = Math.random, texture = create
         geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
         geo.setAttribute('customColor', new THREE.Float32BufferAttribute(colors, 3));
         geo.setAttribute('size', new THREE.Float32BufferAttribute(sizes, 1));
-        const mat = new THREE.ShaderMaterial({ uniforms: { uTexture: { value: texture } }, vertexShader, fragmentShader, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-        const points = new THREE.Points(geo, mat);
+        const mat = new THREE.ShaderMaterial({ uniforms: { uTexture: { value: texture } }, vertexShader, fragmentShader, transparent: true, ...ADDITIVE_BLENDING, depthWrite: false });
+        const points = unbounded(new THREE.Points(geo, mat));
         points.userData = { speed: layer.speed, shades };
         group.add(points);
     });

@@ -4,6 +4,7 @@
  * injected. Randomness is cosmetic (Math.random by default), never the game RNG.
  */
 import * as THREE from 'three';
+import { ADDITIVE_BLENDING, unbounded } from './legacy-look.js';
 import { EVENTS } from '../game/events.js';
 
 /** Particles per pop, by the Effects panel's density setting. */
@@ -44,11 +45,11 @@ export class ParticlePool {
             vertexColors: true,
             transparent: true,
             opacity: 0.9,
-            blending: THREE.AdditiveBlending,
+            ...ADDITIVE_BLENDING,
             depthWrite: false
         });
 
-        this.points = new THREE.Points(this.geometry, this.material);
+        this.points = unbounded(new THREE.Points(this.geometry, this.material));
         this.points.frustumCulled = false;
         scene.add(this.points);
 

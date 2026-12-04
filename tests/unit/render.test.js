@@ -16,9 +16,24 @@ import {
 
 /**
  * Differential tests for render/: every module against the original's own code, both
- * running on real three.js r128 (the same build the prototype loads from its CDN).
- * WebGL itself can't run in Node; the browser smoke test and screenshots cover that.
+ * running on the game's three.js (r128 until 2.10, the current release since), so they
+ * compare what the code hands to three.js. WebGL itself can't run in Node; render-parity
+ * covers the pixels in the browser, and three-upgrade.test.js pins what 2.10 changed.
  */
+
+/**
+ * The blend function a material draws with, as [equation, src, dst, srcAlpha, dstAlpha], on the
+ * three.js it runs on: the original on r128, the game since 2.10 on the current release. The two
+ * releases make different functions of AdditiveBlending (alpha at weight SRC_ALPHA, then ONE since
+ * r178), so the game asks for r128's with CustomBlending (render/legacy-look.js).
+ * @param {THREE.Material} m @param {'r128'|'current'} three
+ */
+function blendFunction(m, three) {
+  const { AddEquation: add, SrcAlphaFactor: srcAlpha, OneFactor: one } = THREE;
+  if (m.blending === THREE.AdditiveBlending) return three === 'r128' ? [add, srcAlpha, one, srcAlpha, one] : [add, srcAlpha, one, one, one];
+  if (m.blending === THREE.CustomBlending) return [m.blendEquation, m.blendSrc, m.blendDst, m.blendSrcAlpha ?? m.blendSrc, m.blendDstAlpha ?? m.blendDst];
+  return [m.blending];
+}
 
 /** Math with a seeded random, for the original's free `Math`. */
 const seededMath = (seed) => { const m = Object.create(Math); m.random = mulberry32(seed); return m; };
@@ -76,17 +91,17 @@ describe('starfield matches the original', () => {
   it('builds the same layers from the same random numbers', () => {
     const texture = new THREE.Texture();
     const original = loadOriginalFunction('createEnhancedStarfield', { THREE, Math: seededMath(9), createStarTexture: () => texture });
-    const describeField = (g) => g.children.map((p) => ({
+    const describeField = (g, three) => g.children.map((p) => ({
       // userData.shades (2.8) is ours alone: each star's shade, kept for recolorStarfield.
       type: p.type, userData: { speed: p.userData.speed },
       position: Array.from(p.geometry.attributes.position.array),
       customColor: Array.from(p.geometry.attributes.customColor.array),
       size: Array.from(p.geometry.attributes.size.array),
-      material: [p.material.vertexShader, p.material.fragmentShader, p.material.transparent, p.material.blending,
+      material: [p.material.vertexShader, p.material.fragmentShader, p.material.transparent, blendFunction(p.material, three),
         p.material.depthWrite, p.material.uniforms.uTexture.value === texture],
     }));
-    const theirs = describeField(original());
-    expect(describeField(createEnhancedStarfield({ random: mulberry32(9), texture }))).toEqual(theirs);
+    const theirs = describeField(original(), 'r128');
+    expect(describeField(createEnhancedStarfield({ random: mulberry32(9), texture }), 'current')).toEqual(theirs);
     expect(theirs.map((l) => l.size.length)).toEqual([1200, 600, 150]);
   });
 });

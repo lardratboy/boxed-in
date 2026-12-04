@@ -144,7 +144,7 @@ Decisions (planned with the user on 2026-12-02):
       - Rewards are cosmetic only and never change the rules.
 - [x] **2.9 Clean up Settings.** Fix the "Effects" row that only toggles spinning cubes, and remove the `flairEnabled` setting that
       is saved but never used. Changing the color count keeps the lifetime score by design, now that the score drives levels.
-- [ ] **2.10 Upgrade three.js** from r128 to the current release. Re-capture the render test frames, and check visually that the
+- [x] **2.10 Upgrade three.js** from r128 to the current release. Re-capture the render test frames, and check visually that the
       game still looks the same.
 - [ ] **2.11 Accessibility.** Respect `prefers-reduced-motion` (spin, popups, particles, screen flash). Add a colorblind-safe
       palette option; the letter and number symbols are already in place.
@@ -177,6 +177,9 @@ Ideas for after 1.0:
   test failed 2 of 6 on `main` too. Wait for the lazy render rather than counting at once (found in 2.9).
 - On a short desktop window (1280×800) the NEW RECORD card covers the top cubes of the walls for its 3 s. It lets clicks
   through, but on a short screen it could sit beside the board instead (found in 2.7; for 2.12).
+- `render-parity`'s init script appends its HUD-hiding style to `document.documentElement`, which is still null when init
+  scripts run, so it throws (a page error) and the style never applies. Harmless, since only the WebGL canvas is captured,
+  but the style and the error should go (found in 2.10).
 
 ## Decision log
 
@@ -727,3 +730,40 @@ Ideas for after 1.0:
     keeps `enabled` (1), the Effects button also switching spinning cubes (2 in `settings.spec`), and a color count change
     zeroing the game's score (`settings.spec`, once the test also read the game's score and not only the HUD and saved
     progress, which change only at the next move). Checked by eye at 1280×800 and on an iPad viewport (834×1194).
+- 2026-12-03 (2.10): **three.js 0.187.0** (the current release; r128 before), pinned exactly. The game looks as it did:
+  `render/legacy-look.js` undoes, with the release that made each change, what three now does differently with the same scene:
+  - **Colors:** color management off and output unconverted (r152 made hex colors sRGB, converted to linear and back).
+  - **Lights:** intensities × π (r155 dropped the factor of π that r128's "legacy lights" applied).
+  - **Additive blending** (stars, particles, match flash): r128's `SRC_ALPHA, ONE` for alpha too, through CustomBlending
+    (since r178 additive adds alpha at weight ONE, which darkened the page around stars on the transparent canvas).
+  - **Shadows:** r186 removed PCFSoftShadowMap. PCFShadowMap with `shadow.radius` 1.5 comes closest; 0.9's radius 2 was
+    ignored by the soft filter. Measured against the original (mean of each pixel's largest channel difference, of 255; largest):
+    radius 1: 0.074, 36; 1.25: 0.052, 31; **1.5: 0.043, 24**; 1.75: 0.048, 21; 2: 0.065, 28; 3: 0.164, 52.
+  - **Bounds:** since r151 three sorts transparent objects by a bounding sphere computed once and kept, and an InstancedMesh
+    also uses its sphere (around its instances) to cull it and to skip raycasts. The cubes move, so the spheres went stale:
+    **a click on a cube outside its color's sphere found nothing** (unit tests reproduce it), and Glass cubes and particles
+    were drawn in another order. Cube meshes, particles and stars get an endless sphere at the origin: r128's behavior.
+- 2026-12-03 (2.10): **How close.** Unconfigured, 0.187 changed about a quarter of every frame's pixels (dim cubes, dark
+  star halos). With the settings above, `render-parity`'s 17 frames differ from the original's by 0.043 on average and
+  24 at most, only in the shadows in the grooves between cubes. The rewards, compared with `main` (r128) the same way: Glossy
+  0.041 and 24, Glass 0.043 and 24 (3 to 5 and 163 before the bounds fix), Matte 0.075 and 33 (r128 lit Lambert per vertex,
+  the current release per pixel; accepted). Checked by eye at 1280×800 and 834×1194 beside `main`, with a click selecting
+  the same cube. No console warnings. The bundle grows from 565 to 636 kB minified (142 to 163 kB gzipped), under the 700 kB limit.
+- 2026-12-03 (2.10): Tests.
+  - **`render-parity` converted to a recording of the game** (2.1's plan): a hash of each frame in
+    `tests/fixtures/golden/render-{defaults,flair,glass}.json`, about 1 kB each (the PNGs would be about 10 MB per
+    recording, five times the repo). On a mismatch the frames are written to the test's output folder. A new game-only
+    variant draws Glass cubes and the Ember starfield. `REFERENCE=original` compares with the original live and requires
+    every frame to look the same: largest channel difference ≤ 32, pixels off by more than 8 ≤ 0.25%, mean ≤ 0.1.
+  - The harness gives three's own `Math.random` calls (object UUIDs, a different number in each release) their own stream,
+    so both pages place the same stars.
+  - The original still loads r128: the tests serve it from the new dev dependency `three-r128` (`npm:three@0.128.0`,
+    byte-identical to the CDN file), since 0.187 has no `three.min.js`.
+  - The starfield differential test compares the blend function each side draws with, on its own three.js.
+  - New `tests/unit/three-upgrade.test.js`: each setting above, endless bounds, and picking every cube as the board moves.
+  - Unchanged: `fixtures:capture --check` reports all three fixture files the same, and the tour recordings pass as they were.
+  - Full e2e run: 113 of 113 passed.
+  - Mutation check, each caught: lights without the π (1 unit test; `render-parity` against the original and the recording),
+    the starfield back on three's AdditiveBlending (2 unit tests), cube meshes with three's bounds (3), color management
+    left on (1), the cursor 5% too big (`render-parity` against the recording and the original, frames written), and
+    shadow radius 3 (`render-parity` against the original: 52 of 255).

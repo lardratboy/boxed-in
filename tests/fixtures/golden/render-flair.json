@@ -1,0 +1,28 @@
+{
+  "name": "render-flair",
+  "note": "Recorded from the game by UPDATE_GOLDEN=1 (tests/e2e/golden.js). Do not edit by hand.",
+  "shared": [
+
+  ],
+  "result": {
+    "steps": [
+    ["start","1a27225f512f3572"],
+    ["move 1 +2 frames","e9255ffb346721f1"],
+    ["move 1 +8 frames","815c8ea301f1cf90"],
+    ["move 1 at rest","7978cd1f244e2fa6"],
+    ["move 2 +2 frames","f32709ac7ee37b2b"],
+    ["move 2 +8 frames","a244ec39bf9dc554"],
+    ["move 2 at rest","100d2dfb6931e3ae"],
+    ["move 3 +2 frames","66c743056b45cc1c"],
+    ["move 3 +8 frames","bff0f589782d2fa8"],
+    ["move 3 at rest","aafcca028ae4e761"],
+    ["move 4 +2 frames","8177c2b8a0c1f312"],
+    ["move 4 +8 frames","bac6871ead947916"],
+    ["move 4 at rest","04dab005baf26838"],
+    ["selected +5","6fa4013e00a05289"],
+    ["selected +17","acf18aafd6e2bb85"],
+    ["resized 390x844","d05e6e593473803f"],
+    ["resized 1600x600","2249ec33979aa6c0"]
+    ]
+  }
+}
