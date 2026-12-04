@@ -107,10 +107,11 @@ src/
                            how-to-play.js (the how-to-play screen's text, as data, from the rules in play),
                            records.js (the personal-record celebration), level.js (the HUD's level bar),
                            motion.js (Reduce Motion: the choice, the system's prefers-reduced-motion, fadeInPlace),
+                           escape.js (Escape closes the panel on top), scroll-fade.js (the fade under a panel's list),
                            panels/{settings,effects,sounds,colors,collection,reset,how-to-play,rewards}.js
                            (panels/context.js types the context every panel setup takes)
   styles/                  CSS split by UI area, in the original's order so the cascade is unchanged (help.css,
-                           records.css, levels.css, accessibility.css and tablet.css, added in 2.6 to 2.12, come last
+                           records.css, levels.css, accessibility.css, tablet.css and panels.css, added in 2.6 to 2.14, come last
                            and select only their own elements, or under body.reduce-motion or (pointer: coarse))
   dev/test-hook.js         window.__boxedIn for the e2e tests (dev builds only)
 tests/
@@ -198,6 +199,9 @@ Commands (run `npx playwright install chromium` once per machine):
   every reachable control at least 44 px on touch (0.9's sizes with a mouse), Settings without scrolling, fixture moves
   made by taps alone (across edges, after turning), drags, touch scrolling, the record card off the board, the replay bar.
   Its drag and scroll tests use Chromium's touch protocol (CDP).
+  `panels.spec.js` (game only) checks 2.14: Escape closes the panel on top, one per press (each panel over Settings, the
+  reset dialog over the Collection, a panel open in replay before replay itself), and a panel's list fades at the bottom
+  while there is more below (Settings in a laptop-sized window, the Collection as it renders cards, How to Play).
   The two tours, the render frames and saved-data's Collection compare with `tests/fixtures/golden/<name>.json` (`tests/e2e/golden.js`). `REFERENCE=original` plays the
   same tour on the original instead, and `UPDATE_GOLDEN=1` re-records from the game.
 - `npm run fixtures:capture`: re-capture `tests/fixtures/golden/seed-*.json` from the game (about 3 min), only for a deliberate

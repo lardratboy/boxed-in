@@ -29,7 +29,7 @@ The game explains all of this on your first visit, and again from **How to Play*
 numbers on the cubes, sounds, game speed and effects. **Reduce Motion** follows your system's setting, and the Colors
 panel has a **colorblind-safe** palette.
 
-**Keys:** `R` replays your last moves (`←` `→` step, `Home` `End` jump, `Space` plays them, `Esc` leaves). The replay
+**Keys:** `Esc` closes the panel on top. `R` replays your last moves (`←` `→` step, `Home` `End` jump, `Space` plays them, `Esc` leaves). The replay
 bar can also export your moves to a file and import one, and **Play From Here** picks the game up at any move.
 
 Progress is saved in your browser only. **Reset Progress…** at the bottom of the Collection clears it.

@@ -1,0 +1,6 @@
+/* 2.14: the bottom of a panel's list fades out while there is more to read below it
+   (ui/scroll-fade.js sets .more-below). The mask stays on the list's box as its content scrolls. */
+:is(#settings-content, #goals-list, #colors-list, #effects-list, #sounds-list, #help-body, #rewards-body).more-below {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 80px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 80px), transparent);
+}
