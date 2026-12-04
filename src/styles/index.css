@@ -16,3 +16,4 @@
 @import './records.css'; /* 2.7; its rules only select its own elements */
 @import './levels.css'; /* 2.8; its rules only select its own elements */
 @import './accessibility.css'; /* 2.11; reduced motion, and the Colors panel's colorblind-safe button */
+@import './tablet.css'; /* 2.12; touch sizes under (pointer: coarse), and only its own elements otherwise */

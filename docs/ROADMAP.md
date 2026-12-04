@@ -148,7 +148,7 @@ Decisions (planned with the user on 2026-12-02):
       game still looks the same.
 - [x] **2.11 Accessibility.** Respect `prefers-reduced-motion` (spin, popups, particles, screen flash). Add a colorblind-safe
       palette option; the letter and number symbols are already in place.
-- [ ] **2.12 Tablet polish.**
+- [x] **2.12 Tablet polish.**
       - Touch targets and layout at tablet sizes, in portrait and landscape.
       - Selecting and swapping with touch only, and the panels on a touch screen.
       - Test on a real tablet. Touch on a phone is still unchecked from Phase 1; check it here too, as a secondary target.
@@ -170,16 +170,20 @@ Ideas for after 1.0:
 - `ui-parity`'s toast list can differ under load: a new family gets its own toast or joins "+N new shapes" depending on how
   many toasts still wait (`COLLECTION.toastMaxWaiting`), and toasts run on real timers. It failed once in 2.6's full e2e run
   (102 of 103 passed) and passed alone. Drive the toast queue from the test's clock, or compare toasts as a set of finds.
-- The Collection panel's stats (13 items in 2 columns since 2.7) take about half the panel on a short window (1280×800 shows
-  two rows of cards). Consider folding them away or moving them to their own tab (found in 2.4; for 2.12 tablet polish).
 - `collection.spec`'s big-collection test ("renders a page of cards at a time") can fail under load: it found 96 of 531
   cards. In 2.9's full e2e run it and the pagehide test failed and passed alone; run 6 times at 6 workers, the big-collection
   test failed 2 of 6 on `main` too. Wait for the lazy render rather than counting at once (found in 2.9).
-- On a short desktop window (1280×800) the NEW RECORD card covers the top cubes of the walls for its 3 s. It lets clicks
-  through, but on a short screen it could sit beside the board instead (found in 2.7; for 2.12).
 - `render-parity`'s init script appends its HUD-hiding style to `document.documentElement`, which is still null when init
   scripts run, so it throws (a page error) and the style never applies. Harmless, since only the WebGL canvas is captured,
   but the style and the error should go (found in 2.10).
+- On a phone in landscape (844×390) the HUD (title, score, level) covers the top of the board, and a toast its bottom: the
+  camera fit leaves 12% of the height for the HUD (`fitCameraToBoard`), less than the HUD takes on a short screen. Fitting
+  to the HUD's real height would change the render frames. Phones are a secondary target (found in 2.12).
+- On a touch screen a tapped button keeps its `:hover` style until the next tap elsewhere (iPad Safari does this), so a
+  Settings toggle keeps a white border after a tap. Put the 28 `:hover` rules under `@media (hover: hover)` (found in 2.12).
+- `replay-parity` fails in full e2e runs at 6 workers and passes alone: it reads a replay step while the step still animates
+  (cells still empty, the label one move behind). Once in 2.11; in all three of 2.12's full runs (135 tests). Wait for the
+  step to finish rather than for a fixed time (found in 2.12).
 
 ## Decision log
 
@@ -812,3 +816,47 @@ Ideas for after 1.0:
   - Mutation check, each caught: Auto ignoring the system (2 unit tests), the match flash still pulsing (1), particles
     still spawning (1), a bonus popup still flying (`accessibility.spec`), the toast still sliding (`accessibility.spec`),
     and Reset Defaults not re-applying the system's choice (`accessibility.spec`).
+- 2026-12-03 (2.12): **Touch targets.** On a touch screen (`(pointer: coarse)`: tablets and phones) every control is at
+  least 44 × 44 px, Apple's minimum (Google's 48 dp is 44 to 48 px on these screens): the buttons in every panel and the
+  reset dialog, each panel's ✕ (its glyph stays put, its target grows around it), the sound previews, the color inputs,
+  the Collection's sort buttons and size filter, and the replay bar. A mouse keeps 0.9's sizes: everything is in the new
+  `src/styles/tablet.css`, last in the cascade, under that media query. Safari keeps a native `<select>` at its own
+  height whatever the CSS, so on touch the size filter is drawn without the native look, with its own arrow (WebKit
+  found this; Chromium honors `min-height`).
+  - **Settings** rows sit a little closer on touch, and in landscape the panel has two columns: the rows on the left, the
+    Replay, Collection, Level & Rewards and How to Play buttons on the right. In one column the panel needs 626 px, and an
+    iPad mini in landscape leaves Safari's page about 694 (768 less the status and address bars): the last three buttons
+    were below the fold.
+  - **The replay bar** wraps instead of squeezing its buttons: on a narrow touch screen the slider and move label take a row
+    of their own (a phone takes three rows). `ui/replay-bar.js` measures the bar into `--replay-bar-height`, and on touch
+    the move indicator and the toast sit above it.
+  - **The controls line** under the board reads "Tap a cube, then tap a neighbor to swap…" on touch, without the keys
+    (R, Space), which a tablet has none of. It shows in portrait only: in landscape the board reaches the bottom of the
+    screen and the line crossed its bottom cube. It also hides behind the replay bar.
+- 2026-12-03 (2.12): **The NEW RECORD card** now sits in the top left corner, beside the title and level with the menu
+  button, whenever it fits there (`fitsBesideTitle` in `ui/records.js` measures the title's text). That is every tablet
+  and desktop window; on a phone in portrait it stays under the HUD as in 2.7. Under the HUD it covered the top cubes in
+  landscape on a tablet and on a short desktop window (Backlog, from 2.7). In the corner it grows from its top left
+  corner; reduced motion still only fades it.
+- 2026-12-03 (2.12): **The Collection's stats fold away** under a "Stats & Records" row, closed each time the page loads
+  (a `<details>`, so it opens by tap, click or keyboard): the cards get the room (Backlog, from 2.4). On an iPad mini in
+  landscape the list shows two full rows of cards with the stats folded, against one and a half before.
+- 2026-12-03 (2.12): **Tests.** New `tests/e2e/tablet.spec.js` (game only), on emulated tablets at the size Safari leaves
+  the page (iPad mini and iPad Pro 11, portrait and landscape) and a phone: every control a tap can reach in every panel,
+  the reset dialog and the replay bar is at least 44 px; Settings fits without scrolling; a move across the floor/right
+  edge in portrait and one across the left/floor edge after turning to landscape, by taps alone, play out as the fixture
+  says (and on a phone); a drag selects nothing; the Collection list scrolls by touch and its stats open with a tap; the
+  record card is beside the title with no cube within 30 px of it (under the HUD on a phone); the replay bar's buttons all
+  on screen with the indicator and toast above it; the controls line; and with a mouse, 0.9's sizes and keys.
+  - The same spec on Playwright's WebKit (by hand, not in the config): all pass except the drag and scroll tests, which
+    use Chromium's touch protocol.
+  - `saved-data` opens the stats fold before reading the stats. `ui-tour.json` re-recorded: a script compared it with the
+    old recording with "Stats & Records" taken out (its 9 places in the Collection's text): identical. The fixtures,
+    `replay-tour.json`, `saved-data.json` and the render frames are unchanged.
+  - Full e2e runs: 133 or 134 of 135 passed. `replay-parity` failed in each (a step read mid-animation, Backlog) and
+    `smoke-game`'s tour of the original once (its R key late to open the replay bar); both passed alone.
+  - Mutation check, each caught: the card never in the corner (3 tests; also with the class and title checks taken out,
+    by the cube check alone), no touch minimum sizes (4), the bar's height not measured (2), Settings in one column in
+    landscape (1, once the viewports were Safari's rather than the screen's), touch sizes for a mouse too (1).
+  - **Not done here: a real tablet.** Everything above is emulated (Chromium and WebKit with touch). The PR lists what to
+    check on a real iPad before merging.

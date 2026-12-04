@@ -108,7 +108,10 @@
             </select>
         </div>
         <div id="goals-list"></div>
-        <div id="goals-stats"></div>
+        <details id="goals-stats-fold">
+            <summary>Stats &amp; Records</summary>
+            <div id="goals-stats"></div>
+        </details>
         <div id="goals-footer">
             <button id="reset-btn">Reset Progress...</button>
         </div>
@@ -233,7 +236,7 @@
     <span class="toast-text"></span>
 </div>
 
-<div class="controls">Select a cube, then click a neighbor to swap. Match N+ to clear! | R = replay, Space = auto-play | Please leave feedback</div>
+<div class="controls"><span class="hint-mouse">Select a cube, then click a neighbor to swap. Match N+ to clear! | R = replay, Space = auto-play | Please leave feedback</span><span class="hint-touch">Tap a cube, then tap a neighbor to swap. Match N+ to clear! | Please leave feedback</span></div>
 
 <div id="debug-bar"></div>
 
