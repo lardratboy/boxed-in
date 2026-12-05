@@ -28,9 +28,9 @@ import { EVENTS } from './events.js';
 /**
  * The replay format version. Bump it whenever a change makes the same moves play out differently
  * (the RNG calls, refill or matching rules, scoring). 0.9's files had no version; 2 is 2.5's
- * smart-refill fix and scoring before the first click.
+ * smart-refill fix and scoring before the first click; 3 is 2.15's reshuffle of a stuck board.
  */
-export const REPLAY_FORMAT_VERSION = 2;
+export const REPLAY_FORMAT_VERSION = 3;
 
 /** Playback speeds the speed button cycles through (1× is the default). */
 export const PLAYBACK_SPEEDS = [0.25, 0.5, 1, 2, 4, 8];

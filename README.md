@@ -17,7 +17,8 @@ best held upright. The site is updated once a day from `main`.
 - **Bonuses.** Smart Move (both swapped cubes in the match, +50), Line Clear (a whole row or column, +200 each),
   Triple Threat (one round touches all three walls, +250), Boxed In (the three corner cubes clear together, +500)
   and Panel Clear (a whole wall, +1000).
-- **No game over.** Play as long as you like. Your score adds up from game to game and raises your level, which unlocks
+- **No game over.** Play as long as you like. If no swap can make a match, the cubes reshuffle by themselves.
+  Your score adds up from game to game and raises your level, which unlocks
   color palettes, cube styles and starfields (⭐ Level & Rewards in the menu). Your best move, longest combo and most
   cubes cleared in one move are personal records, and beating one is celebrated.
 - **Collection.** Every match is collected by its shape, including shapes folded over an edge or wrapped around the
@@ -39,6 +40,7 @@ Progress is saved in your browser only. **Reset Progress…** at the bottom of t
 - **1.0**: this game. It adds endless play with levels and rewards, personal records, the open-ended shape Collection,
   the how-to-play screen, Reduce Motion, a colorblind-safe palette and layouts for tablets. Progress saved by 0.9 keeps
   loading. Replay files exported by 0.9 do not import, because 1.0 refills the board differently.
+  Since 1.0 a board with no move left reshuffles itself, so replay files exported by 1.0 before that do not import either.
 - **0.9**: the original prototype, kept unchanged in `original/boxed-in.html`. Open it in a browser to play it.
 
 ## Development

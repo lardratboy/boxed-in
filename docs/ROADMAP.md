@@ -161,6 +161,12 @@ Decisions (planned with the user on 2026-12-02):
         over two columns for Settings with a mouse).
 
       Then tag `v1.0.0` on 2.14's commit.
+- [x] **2.15 Stuck boards** (asked by the user after the tag). A board where no legal swap makes a match leaves an endless
+      game with nothing to find; with Match 5+ it happens often. When that happens, the game says so and reshuffles:
+      - Detect it after every turn, under the swap mode in play, counting swaps across the edges where walls meet.
+      - Reshuffle with the game RNG, keeping every cube and its color, into a board with no match and at least one move.
+        A new game never starts stuck.
+      - The reshuffle changes the RNG stream: bump the replay format and re-capture the fixtures.
 
 Ideas for after 1.0:
 - A daily challenge: the same seed for everyone and a fixed number of moves, with a score and the replay as proof. Seeded
@@ -194,6 +200,10 @@ Ideas for after 1.0:
   Settings toggle keeps a white border after a tap. Put the 28 `:hover` rules under `@media (hover: hover)` (found in 2.12).
 - The controls line under the board ends "Please leave feedback" (0.9's text) with nowhere to leave it. Link it to the
   repository's issues, as the README does, or drop it (found in 2.13).
+- A replay plays its moves under the rules in play now, not those of the game it records: after a change of Match Size
+  (since 0.9) or Swap Mode (since 2.15, which decides when a board is stuck) mid-game, an animated step of an earlier
+  move can play out differently from its log. Stepping and jumping show the logged boards, so only the animation
+  differs. Replaying under the log's own settings would fix it (found in 2.15).
 - `replay-parity` fails in full e2e runs at 6 workers and passes alone: it reads a replay step while the step still animates
   (cells still empty, the label one move behind). Once in 2.11; in all three of 2.12's full runs (135 tests). Wait for the
   step to finish rather than for a fixed time (found in 2.12).
@@ -922,3 +932,38 @@ Ideas for after 1.0:
     opening panel never updates (2 e2e), How to Play keeping its own Escape listener so one press closes two panels (2 e2e,
     one of them 2.6's `how-to-play.spec`).
   - Full e2e run: 148 of 149 passed; `replay-parity` failed (a step read mid-animation, Backlog) and passed alone.
+- 2026-12-03 (2.15): **A stuck board reshuffles.** Asked by the user after the 1.0 tag; numbered 2.15 because it makes
+  endless play hold up rather than adding a mode. A board is stuck when no legal swap, under the swap mode in play, makes a
+  match (swaps that match nothing are still allowed, as in 0.9). On fresh deals that happened in 0% of games with the
+  defaults (8-Neighbor, Match 4+, 6 colors), up to 8% with Match 4+ and 4-Neighbor swaps, and 12–36% with Match 5+, 6–8
+  colors and 4-Neighbor swaps (200 deals each). The user chose an automatic reshuffle over a Shuffle button and over only telling the player.
+  - **When.** At the end of every turn (`Turn.processMatches`, once no match is left), live and in replay, and when a new
+    game is dealt (`Board.reset`, at once and with no notice, so a game never starts stuck). One reshuffle a turn at most.
+    A Settings change (Match Size, Swap Mode) that leaves the board stuck reshuffles it at the end of the next swap, which
+    any swap of neighbors starts: reshuffling outside a turn would change the board between two logged moves.
+  - **How** (`core/moves.js`). The cubes move to other cells and keep their colors, so the colors in play stay as they
+    were. A greedy deal: shuffle the cubes, then fill the cells in Snapshot order, each with the first cube left whose color
+    makes no group of N there. Up to `RESHUFFLE_TRIES` (20) deals until one has no match and a move. In tests it needed 1.1
+    deals on average and never failed, under every swap mode, match size and color count. Plain shuffles do not work: under
+    Match 3+ with 5 colors none of 4,000 random shuffles was free of matches. The cells' fixed order (never the board's
+    array order, which differs between live play and a replay) keeps a replay's reshuffle the same as the game's.
+  - **What the player sees.** The turn stays in progress: a toast, 🔀 "No moves left! Shuffling the cubes", then after
+    `TIMING.shuffle` (700 ms, scaled by Game Speed) the cubes slide to their new cells, and after `TIMING.shuffleSettle`
+    (700 ms) the turn ends and its chain score shows. The notice cuts short a toast already on screen, which shows again
+    after it (`ShapeToast.queue(…, { now: true })`): as a queued toast it came after the cubes had already moved. Checked by
+    eye in Chromium. How to Play's "No game over" section says the cubes reshuffle by themselves.
+  - **RNG and replays.** Each deal draws one Fisher-Yates shuffle (74 calls) from the game RNG after the turn's refills, so
+    `REPLAY_FORMAT_VERSION` is 3 and format-2 files are refused, as 2.5 decided for old files.
+  - **Re-recorded.** The fixtures: 26 of 81 cases change, each from its first reshuffle on. All are Match 5+, or Match 4+
+    with 6 or 8 colors and 4-Neighbor or 8-Neighbor swaps; the defaults are unchanged. One (seed 1000, 8 colors, Match 5+, 4-Neighbor) from its initial
+    deal. The capture's preference for matching moves found one in 2,583 of 3,240 moves, up from 2,175. `ui-tour.json`
+    and `replay-tour.json`: only the replay log's and exported files' `version` (2 → 3) and the refusal's text. Render frames
+    and saved data are unchanged.
+  - Tests: `tests/unit/moves.test.js` (19: the stuck check against trying every legal swap on the board, swaps across an
+    edge, the reshuffle's rules, its bound, cube-order independence, a new game, and the turn flow's notice, timing,
+    cancel and replay), headless parity's board check now reshuffling like the turn, and `tests/e2e/stuck-board.spec.js`
+    (2: the notice cutting in before the cubes move, then play as recorded; a stuck deal). The test hook gains `isStuck()`.
+  - Mutation check, each caught: the swap check reading only one swapped cell (49 unit tests), the reshuffle taking cubes
+    in array order (2 unit tests and all 26 changed cases, both parity checks), a new game dealt without the check (3 unit),
+    the once-a-turn flag never cleared (2 unit, and 20 cases' turn-flow parity), the interrupted toast dropped (the e2e test).
+  - Full e2e run: 150 of 151 passed; `replay-parity` failed (a step read mid-animation, Backlog) and passed alone.

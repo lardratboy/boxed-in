@@ -52,6 +52,7 @@ export function installTestHook({ board, state, turn, progress, families, camera
         cubes: () => board.cubes.filter(c => !c.isDying && c.matchPhase === 0)
             .map(c => ({ ...ref(c), colorKey: c.colorKey })),
         canSwap: (a, b) => canSwap(rules.swapMode, findCube(a), findCube(b)),
+        isStuck: () => board.isStuck(),
         wouldMatch(a, b) {
             const c1 = findCube(a), c2 = findCube(b);
             [c1.colorKey, c2.colorKey] = [c2.colorKey, c1.colorKey];

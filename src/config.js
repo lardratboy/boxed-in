@@ -25,6 +25,12 @@ export const SPEED_MAP = { fast: 0.6, normal: 1.0, relaxed: 1.6 };
 /** Chance that a refill avoids colors that would make an immediate match. */
 export const SMART_COLOR_ODDS = 0.75;
 
+/**
+ * Deals a stuck board's reshuffle may try (2.15). A deal fails when it leaves a match standing or
+ * no legal swap makes one; nearly every deal succeeds, so this only bounds a pathological board.
+ */
+export const RESHUFFLE_TRIES = 20;
+
 /** Bonus points. Chains also score cubesCleared x comboLevel. */
 export const SCORE = {
     boxedIn: 500,       // the three corner cubes all cleared in one round
@@ -42,6 +48,8 @@ export const TIMING = {
     clear: 600,           // pop, then remove cubes and apply gravity
     nextRound: 350,       // gravity, then check for chain matches
     initialResolve: 800,  // one-shot check after page load (not scaled)
+    shuffle: 700,         // a stuck board (2.15): its notice shows, then the cubes reshuffle
+    shuffleSettle: 700,   // the reshuffled cubes slide to their cells, then the turn ends
 };
 
 /** Scale of the selected cube (the renderer eases toward it). */
